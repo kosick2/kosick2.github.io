@@ -1497,7 +1497,7 @@ body.has-fav-bar .main{padding-bottom:100px;}
  <div id="scoreStats" style="margin-top:12px;padding:10px;background:var(--surface2);border-radius:8px;font-size:0.82rem;color:var(--text-secondary);"></div>
  </div>
  <div style="background:var(--surface2);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;">
- <div style="font-size:0.88rem;font-weight:700;display:flex;align-items:center;gap:6px;">수행평가 기준</div>
+ <div style="font-size:0.88rem;font-weight:700;display:flex;align-items:center;gap:6px;">수행평가 기준 <span style="font-size:0.72rem;font-weight:500;color:var(--text-secondary);">모든 차시 공통</span></div>
  <!-- 자동 산출 설정 영역 추가 -->
  <div id="autoCalcSettingArea" style="display:none; background:var(--surface); border:1px solid var(--border); padding:10px; border-radius:8px; margin-bottom:4px;">
  <label style="display:flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:700; cursor:pointer; color:var(--primary-light);">
@@ -7108,15 +7108,28 @@ function removeClassFromEval(evalId,classId){if(!confirm('이 반을 제거할�
 let _recordSaveTimer=null,_renderEvalTimer=null;
 let scoreModalEvalId=null,scoreModalClassId=null;
 let _criteriaTimer=null;
+/* 수행평가 기준은 수행평가 하나에 한 개만 저장한다(ev.criteriaAll) — 차시가 여러 개여도, 총점 탭에서도 같은 내용이 보인다.
+ 예전 데이터는 차시별(ev.sessionCriteria)로 따로 저장돼 있었으므로, 통합본이 아직 없으면 거기 적힌 서로 다른 내용을
+ 차시 순서대로(맨 끝에 총점 탭 내용) 이어 붙여서 보여준다 — 내용은 하나도 사라지지 않고, 처음 수정할 때부터 통합본으로 저장된다. */
+function _evalGetCriteria(ev){
+ if(!ev)return '';
+ if(typeof ev.criteriaAll==='string')return ev.criteriaAll;
+ const sc=ev.sessionCriteria||{},parts=[];
+ (ev.sessions||[]).forEach(s=>{const v=String(sc[s.id]||'').trim();if(v&&!parts.includes(v))parts.push(v);});
+ const tv=String(sc.total||'').trim();
+ if(tv&&!parts.includes(tv))parts.push(tv);
+ const leg=String(ev.criteria||'').trim();
+ if(!parts.length&&leg)parts.push(leg);
+ return parts.join('\n\n');
+}
 function saveEvalCriteria(){
  const inp=document.getElementById('evalCriteriaInput');
- if(!inp||!scoreModalEvalId||!currentScoreSessionId)return;
+ if(!inp||!scoreModalEvalId)return;
  clearTimeout(_criteriaTimer);
  _criteriaTimer=setTimeout(()=>{
  const evals=DB.get('evaluations'),ev=evals.find(e=>e.id===scoreModalEvalId);
  if(!ev)return;
- if(!ev.sessionCriteria)ev.sessionCriteria={};
- ev.sessionCriteria[currentScoreSessionId]=inp.value;
+ ev.criteriaAll=inp.value;
  DB.set('evaluations',evals);
  showToast(' 기준이 저장되었습니다');
  },800);
@@ -7124,9 +7137,9 @@ function saveEvalCriteria(){
 function closeScoreModal(){
  clearTimeout(_criteriaTimer);
  const inp=document.getElementById('evalCriteriaInput');
- if(inp&&scoreModalEvalId&&currentScoreSessionId){
+ if(inp&&scoreModalEvalId){
  const evals=DB.get('evaluations'),ev=evals.find(e=>e.id===scoreModalEvalId);
- if(ev){if(!ev.sessionCriteria)ev.sessionCriteria={};ev.sessionCriteria[currentScoreSessionId]=inp.value;DB.set('evaluations',evals);}
+ if(ev&&inp.value!==_evalGetCriteria(ev)){ev.criteriaAll=inp.value;DB.set('evaluations',evals);}
  }
  closeModal('scoreModal');
 }
@@ -7140,7 +7153,7 @@ function openScoreModal(evalId,classId){
  document.getElementById('scoreModalMeta').innerHTML=`${ev.subject?` ${ev.subject} &nbsp;·&nbsp;`:''}총 <strong>${sessions.length}차시</strong> 구성`;
  renderScoreSessionTabs(ev,classId);renderScoreTable(evalId,classId,currentScoreSessionId);updateScoreStats(evalId,classId,currentScoreSessionId);
  const criteriaInp=document.getElementById('evalCriteriaInput');
- if(criteriaInp)criteriaInp.value=(ev.sessionCriteria||{})[currentScoreSessionId]||ev.criteria||'';
+ if(criteriaInp)criteriaInp.value=_evalGetCriteria(ev);
  openModal('scoreModal');
 }
 function renderScoreSessionTabs(ev,classId){
@@ -7159,11 +7172,12 @@ function renderScoreSessionTabs(ev,classId){
  tabsContainer.innerHTML=`<div style="display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;padding-bottom:4px;flex-wrap:wrap;">${tabButtons}</div>`;
 }
 function switchScoreSession(sessionId,evalId,classId){
+ /* 수행평가 기준은 차시와 상관없이 하나라서, 탭을 바꿔도 칸 내용은 그대로 두고 아직 저장 안 된 입력만 저장한다 */
  const inp=document.getElementById('evalCriteriaInput');
- if(inp&&scoreModalEvalId&&currentScoreSessionId){
+ if(inp&&scoreModalEvalId){
  clearTimeout(_criteriaTimer);
  const evals=DB.get('evaluations'),ev2=evals.find(e=>e.id===scoreModalEvalId);
- if(ev2){if(!ev2.sessionCriteria)ev2.sessionCriteria={};ev2.sessionCriteria[currentScoreSessionId]=inp.value;DB.set('evaluations',evals);}
+ if(ev2&&inp.value!==_evalGetCriteria(ev2)){ev2.criteriaAll=inp.value;DB.set('evaluations',evals);}
  }
  
  currentScoreSessionId=sessionId;
@@ -7179,7 +7193,6 @@ function switchScoreSession(sessionId,evalId,classId){
  if (calcArea) calcArea.style.display = 'none';
  }
  
- if(inp) inp.value=(ev.sessionCriteria||{})[sessionId]||'';
  renderScoreSessionTabs(ev,classId);
  renderScoreTable(evalId,classId,sessionId);
  updateScoreStats(evalId,classId,sessionId);
@@ -7204,7 +7217,7 @@ function renderScoreTable(evalId,classId,sessionId){
 
  // 규칙 가져오기
  const autoEnabled = ev.autoCalcEnabled || false;
- const rules = parseAutoCalcRules((ev.sessionCriteria || {})['total'] || ev.criteria || '');
+ const rules = parseAutoCalcRules(_evalGetCriteria(ev));
 
  // 테이블 본문 생성
  document.getElementById('scoreTableBody').innerHTML = sorted.map(s => {
