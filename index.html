@@ -1472,7 +1472,7 @@ body.has-fav-bar .main{padding-bottom:100px;}
  <div class="modal-title"><span style="display:inline-flex;align-items:center;gap:8px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg><span>수행평가 추가</span></span></div>
  <div class="form-group"><label class="form-label">평가명 *</label><input type="text" id="evalTitle" spellcheck="false" placeholder="예: 구술평가"></div>
  <div class="form-group"><label class="form-label">과목</label><input type="text" id="evalSubject" spellcheck="false" placeholder="예: 수학"></div>
- <div class="form-group"><label class="form-label">기본점수 <span style="font-size:0.75rem;color:var(--text-secondary);font-weight:400;">제출에 체크되지 않은 학생에게 자동 적용 · 비우면 사용 안 함</span></label><input type="number" id="evalDefaultScore" min="0" placeholder="예: 10"></div>
+ <div class="form-group"><label class="form-label">기본점수 <span style="font-size:0.75rem;color:var(--text-secondary);font-weight:400;">제출에 체크되지 않은 학생에게 자동 적용 · 비우면 사용 안 함</span></label><input type="number" id="evalDefaultScore" min="0" placeholder="예: 10" oninput="_evalDefErrUpdate()"></div>
  <hr class="modal-divider">
  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
  <div style="font-size:0.9rem;font-weight:600;">차시 구성 <span style="font-size:0.75rem;color:var(--text-secondary);font-weight:400;">날짜·만점을 차시별로 설정하세요</span></div>
@@ -1489,7 +1489,7 @@ body.has-fav-bar .main{padding-bottom:100px;}
  <input type="hidden" id="editEvalId">
  <div class="form-group"><label class="form-label">평가명 *</label><input type="text" id="editEvalTitle" spellcheck="false"></div>
  <div class="form-group"><label class="form-label">과목</label><input type="text" id="editEvalSubject" spellcheck="false"></div>
- <div class="form-group"><label class="form-label">기본점수 <span style="font-size:0.75rem;color:var(--text-secondary);font-weight:400;">제출에 체크되지 않은 학생에게 자동 적용 · 비우면 사용 안 함</span></label><input type="number" id="editEvalDefaultScore" min="0" placeholder="예: 10"></div>
+ <div class="form-group"><label class="form-label">기본점수 <span style="font-size:0.75rem;color:var(--text-secondary);font-weight:400;">제출에 체크되지 않은 학생에게 자동 적용 · 비우면 사용 안 함</span></label><input type="number" id="editEvalDefaultScore" min="0" placeholder="예: 10" oninput="_evalDefErrUpdate()"></div>
  <hr class="modal-divider">
  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
  <div style="font-size:0.9rem;font-weight:600;">차시 구성 <span style="font-size:0.75rem;color:var(--text-secondary);font-weight:400;">날짜·만점을 차시별로 설정하세요</span></div>
@@ -7140,10 +7140,24 @@ function renderEvalSessionsUI(containerId){
  <span style="font-size:0.78rem;color:var(--text);font-weight:700;min-width:36px;flex-shrink:0;">${i+1}차시</span>
  <input type="text" value="${escHtml(s.name)}" placeholder="차시명" style="flex:1;min-width:70px;padding:6px 10px;font-size:0.85rem;background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:6px;" oninput="_evalSessions[${i}].name=this.value">
  <input type="date" value="${s.date||''}" style="flex:1;min-width:130px;padding:6px 10px;font-size:0.82rem;background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:6px;" oninput="_evalSessions[${i}].date=this.value">
- <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;"><span style="font-size:0.75rem;color:var(--text-secondary);">만점</span><input type="number" value="${s.maxScore||100}" min="1" style="width:65px;padding:6px 8px;font-size:0.85rem;background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:6px;" oninput="_evalSessions[${i}].maxScore=Number(this.value)||100"><span style="font-size:0.75rem;color:var(--text-secondary);">점</span></div> ${_evalSessions.length>1?`<button class="btn-icon" onclick="removeEvalSessionRow(${i})" style="color:#EF4444;width:28px;height:28px;flex-shrink:0;">✕</button>`:'<div style="width:28px;"></div>'}
- </div>`).join('');
+ <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;"><span style="font-size:0.75rem;color:var(--text-secondary);">만점</span><input type="number" value="${s.maxScore||100}" min="1" style="width:65px;padding:6px 8px;font-size:0.85rem;background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:6px;" oninput="_evalSessions[${i}].maxScore=Number(this.value)||100"><span style="font-size:0.75rem;color:var(--text-secondary);">점</span></div>${_evalSessions.length>1?`<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;"><span style="font-size:0.75rem;color:var(--text-secondary);">기본점수</span><input type="number" value="${_evalHasScore(s.defaultScore)?s.defaultScore:''}" min="0" placeholder="없음" style="width:65px;padding:6px 8px;font-size:0.85rem;background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:6px;" oninput="_evalSessions[${i}].defaultScore=this.value.trim()===''?'':Math.max(0,Number(this.value)||0);_evalDefErrUpdate()"><span style="font-size:0.75rem;color:var(--text-secondary);">점</span></div>`:''} ${_evalSessions.length>1?`<button class="btn-icon" onclick="removeEvalSessionRow(${i})" style="color:#EF4444;width:28px;height:28px;flex-shrink:0;">✕</button>`:'<div style="width:28px;"></div>'}
+ </div>`).join('')+'<div id="evalDefErr"></div>';
+ _evalDefErrUpdate();
 }
-function addEvalSessionRow(){const num=_evalSessions.length+1,last=_evalSessions[_evalSessions.length-1];_evalSessions.push({id:'session_'+Date.now()+'_'+num,name:`${num}차시`,date:last?.date||new Date().toISOString().split('T')[0],maxScore:last?.maxScore||100});renderEvalSessionsUI(_evalSessionMode==='add'?'addEvalSessionsContainer':'editEvalSessionsContainer');}
+/* 차시별 기본점수의 합이 전체 기본점수와 다르면 알려준다(차시가 2개 이상이고 차시별 기본점수를 하나라도 적었을 때만 검사). 빈 칸은 0으로 본다. */
+function _evalDefErrText(sessions,overall){
+ if(!sessions||sessions.length<2||!sessions.some(s=>_evalHasScore(s.defaultScore)))return '';
+ const sum=sessions.reduce((a,s)=>a+(_evalHasScore(s.defaultScore)?Number(s.defaultScore):0),0);
+ const all=_evalHasScore(overall)?Number(overall):0;
+ return sum===all?'':`차시별 기본점수의 합(${sum}점)이 전체 기본점수(${_evalHasScore(overall)?all+'점':'비어 있음'})와 달라요`;
+}
+function _evalDefErrUpdate(){
+ const el=document.getElementById('evalDefErr');if(!el)return;
+ const inp=document.getElementById(_evalSessionMode==='add'?'evalDefaultScore':'editEvalDefaultScore');
+ const msg=_evalDefErrText(_evalSessions,inp?inp.value.trim()===''?'':Number(inp.value):'');
+ el.innerHTML=msg?`<div style="margin-top:2px;padding:8px 10px;border-radius:8px;background:rgba(239,68,68,0.12);color:#EF4444;font-size:0.8rem;font-weight:700;">⚠ ${msg}</div>`:'';
+}
+function addEvalSessionRow(){const num=_evalSessions.length+1,last=_evalSessions[_evalSessions.length-1];_evalSessions.push({id:'session_'+Date.now()+'_'+num,name:`${num}차시`,date:last?.date||new Date().toISOString().split('T')[0],maxScore:last?.maxScore||100,defaultScore:''});renderEvalSessionsUI(_evalSessionMode==='add'?'addEvalSessionsContainer':'editEvalSessionsContainer');}
 function removeEvalSessionRow(idx){if(_evalSessions.length<=1){showToast(' 차시는 최소 1개 이상 있어야 해요');return;}if(!confirm(`${idx+1}차시를 삭제할까요? 이미 입력된 점수 데이터도 함께 삭제됩니다.`))return;const removedId=_evalSessions[idx].id;_evalSessions.splice(idx,1);renderEvalSessionsUI(_evalSessionMode==='add'?'addEvalSessionsContainer':'editEvalSessionsContainer');window._removedSessionIds=window._removedSessionIds||[];window._removedSessionIds.push(removedId);}
 function onClassDragStart(e,classId){dragChipClassId=classId;e.dataTransfer.effectAllowed='copy';}
 function onEvalDrop(e,evalId,el){e.preventDefault();if(el)el.classList.remove('drag-over');if(dragChipClassId===null)return;addClassToEval(evalId,dragChipClassId);dragChipClassId=null;}
@@ -7174,6 +7188,8 @@ function buildEvalCard(ev,classes){
  const records=ev.classRecords||[];
  const sessions=ev.sessions||[{id:'session_'+ev.id,name:'1차시',date:ev.date,maxScore:ev.maxScore}];
  const sessionsBadge=sessions.length>1?`<span style="font-size:0.72rem;background:rgba(129,140,248,0.2);color:var(--primary-light);border-radius:20px;padding:2px 8px;margin-left:6px;font-weight:600;">${sessions.length}차시</span>`:'';
+ const _defErr=_evalDefErrText(sessions,ev.defaultScore);
+ const defErrBadge=_defErr?`<span title="${_defErr}" style="font-size:0.72rem;background:rgba(239,68,68,0.15);color:#EF4444;border-radius:20px;padding:2px 8px;margin-left:6px;font-weight:700;">⚠ 기본점수 합 불일치</span>`:'';
  const dateInfo=sessions.length>1?`${sessions[0].date||''}~${sessions[sessions.length-1].date||''}`:(sessions[0].date||ev.date||'');
  /* ★ 변경: 합산 만점 계산 */
  const totalMaxScore=sessions.reduce((sum,s)=>sum+(Number(s.maxScore)||0),0);
@@ -7238,7 +7254,7 @@ const scoreInfo=sessions.length>1
  return `<div class="eval-card-wrap" draggable="true" ondragstart="evalCardDragStart(event,${ev.id})" ondragover="evalCardDragOver(event,${ev.id},this)" ondragleave="this.classList.remove('drag-over-item')" ondrop="evalCardDrop(event,${ev.id},this)">
  <div class="card" style="margin-bottom:0;">
  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:12px;">
- <div style="display:flex;align-items:flex-start;gap:6px;flex:1;min-width:0;"><span class="drag-handle" style="margin-top:2px;" title="드래그로 순서 변경">⠿</span><div style="flex:1;min-width:0;"><div style="font-weight:700;font-size:0.97rem;margin-bottom:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">${ev.title}${sessionsBadge}</div><div style="font-size:0.78rem;color:var(--text-secondary);">${ev.subject?` ${ev.subject} &nbsp;·&nbsp;`:''} ${dateInfo} &nbsp;·&nbsp; 만점 ${scoreInfo}</div></div></div>
+ <div style="display:flex;align-items:flex-start;gap:6px;flex:1;min-width:0;"><span class="drag-handle" style="margin-top:2px;" title="드래그로 순서 변경">⠿</span><div style="flex:1;min-width:0;"><div style="font-weight:700;font-size:0.97rem;margin-bottom:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">${ev.title}${sessionsBadge}${defErrBadge}</div><div style="font-size:0.78rem;color:var(--text-secondary);">${ev.subject?` ${ev.subject} &nbsp;·&nbsp;`:''} ${dateInfo} &nbsp;·&nbsp; 만점 ${scoreInfo}</div></div></div>
  <div style="display:flex;gap:2px;"><button class="btn-icon" onclick="openEditEvalModal(${ev.id})" title="수정"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></button><button class="btn-icon" onclick="deleteEval(${ev.id})" title="삭제"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg></button></div>
  </div>
  <div>${records.length?rows:`<div style="text-align:center;padding:8px 0;color:var(--text-secondary);font-size:0.82rem;">아직 추가된 반이 없어요</div>`}</div>
@@ -7443,6 +7459,8 @@ function _evalIsBlank(sdMap,sessions){
 function _evalSessScore(sdMap,sess,ev,sessions){
  const d=(sdMap||{})[sess.id]||{};
  if(_evalHasScore(d.score))return d.score;
+ /* 차시가 여러 개면 차시마다 따로 정한 기본점수를, 그 차시에 제출 체크가 없는 학생에게 적용 */
+ if(sessions.length>1&&!d.submitted&&_evalHasScore(sess.defaultScore))return Number(sess.defaultScore);
  if(sessions.length===1&&_evalDefault(ev)!==null&&_evalIsBlank(sdMap,sessions))return _evalDefault(ev);
  return '';
 }
