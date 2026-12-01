@@ -767,6 +767,7 @@ textarea{resize:vertical;min-height:80px;}
 .home-today-pick:hover{border-color:var(--primary);}
 .home-today-pick b{color:var(--primary);font-size:1.05em;flex-shrink:0;}
 .home-today-pick span{flex:1;min-width:0;font-size:0.9em;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.home-today-pick .home-today-pick-tags{flex:0 1 auto;max-width:45%;display:flex;gap:4px;flex-wrap:nowrap;overflow:hidden;font-size:inherit;font-weight:inherit;}
 .home-today-chip{background:var(--primary);color:#fff;border-radius:999px;padding:0.2em 0.65em;font-size:0.72em;font-weight:800;flex-shrink:0;}
 .seat-hist-row{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:14px 16px;margin-bottom:8px;background:var(--surface);border:1px solid var(--border);border-radius:14px;cursor:pointer;font-family:inherit;color:var(--text);text-align:left;}
 .seat-hist-row:hover{background:var(--surface2);}
@@ -2788,8 +2789,8 @@ function _homeTodayHtml(allItems){
  /* 고르는 목록은 우선순위 → 기한 있는 것(가까운 순) → 나머지 순서 */
  const rank=i=>i.priority?0:(i.deadline?1:2);
  rest.sort((a,b)=>rank(a)-rank(b)||(rank(a)===1?String(a.deadline).localeCompare(String(b.deadline)):0));
- const selHtml=sel.length?sel.map(i=>`<div class="home-today-card"><div class="home-today-check" onclick="event.stopPropagation();homeMemoItemClick(${i.id})" title="완료"></div><div class="home-today-text">${plain(i)}</div><button type="button" class="home-today-x" onclick="homeTodoUnpick(${i.id})" title="오늘 할 일에서 빼기">✕</button></div>`).join(''):'<div class="home-today-empty">아래 할 일을 눌러 오늘 할 일로 골라보세요</div>';
- const restHtml=rest.length?`<div class="home-today-pick-label">할 일에서 고르기 · 눌러서 추가</div><div class="home-today-pick-list">${rest.map(i=>`<button type="button" class="home-today-pick" onclick="homeTodoPick(${i.id})"><b>＋</b><span>${plain(i)}</span></button>`).join('')}</div>`:'';
+ const selHtml=sel.length?sel.map(i=>`<div class="home-today-card"><div class="home-today-check" onclick="event.stopPropagation();homeMemoItemClick(${i.id})" title="완료"></div><div style="flex:1;min-width:0;"><div class="home-today-text">${plain(i)}</div>${_memoStudentBadgesHtml(i)}</div><button type="button" class="home-today-x" onclick="homeTodoUnpick(${i.id})" title="오늘 할 일에서 빼기">✕</button></div>`).join(''):'<div class="home-today-empty">아래 할 일을 눌러 오늘 할 일로 골라보세요</div>';
+ const restHtml=rest.length?`<div class="home-today-pick-label">할 일에서 고르기 · 눌러서 추가</div><div class="home-today-pick-list">${rest.map(i=>`<button type="button" class="home-today-pick" onclick="homeTodoPick(${i.id})"><b>＋</b><span>${plain(i)}</span>${(i.studentNames&&i.studentNames.length)?`<span class="home-today-pick-tags">${i.studentNames.map(n=>`<span class="ank-inline-chip" style="margin:0;pointer-events:none;">${escHtml(n)}</span>`).join('')}</span>`:''}</button>`).join('')}</div>`:'';
  return `<div class="home-today-head">오늘 할 일 ${sel.length}개<span>${label}</span></div>${selHtml}${restHtml}`;
 }
 function updateHome(){
@@ -2819,6 +2820,7 @@ function updateHome(){
  <div style="flex:1;min-width:0;">
  <div style="font-size:1.02em;font-weight:700;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${plainText||'(내용 없음)'}</div>
  ${dateHint?`<div style="font-size:0.8em;color:var(--text-secondary);margin-top:0.15em;">${dateHint}</div>`:''}
+ ${_memoStudentBadgesHtml(item)}
  </div>
  <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">${item.priority?`<div class="priority-rank-badge" title="우선순위 ${priorityRank.get(item.id)}순위">${priorityRank.get(item.id)}</div>`:''}${item.todayDate===_todayStrH?'<span class="home-today-chip">오늘</span>':''}${dlHtml}</div>
  </div>`;
