@@ -704,7 +704,7 @@ textarea{resize:vertical;min-height:80px;}
 .seat-board-label{text-align:center;font-size:0.8rem;font-weight:700;color:var(--text-secondary);background:var(--surface2);border-radius:8px;padding:8px;letter-spacing:0.15em;}
 .seat-grid-wrap{display:flex;justify-content:center;overflow-x:auto;padding:4px;}
 .seat-grid{display:inline-grid;row-gap:12px;}
-.seat-cell{width:min(72px,8vw);height:min(72px,8vw);border-radius:12px;border:2px solid var(--border);background:var(--surface2);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:0.78rem;font-weight:700;text-align:center;position:relative;overflow:hidden;padding:2px;color:var(--text);transition:all 0.15s;line-height:1.15;}
+.seat-cell{width:var(--seat-cell,min(72px,8vw));height:var(--seat-cell,min(72px,8vw));border-radius:12px;border:2px solid var(--border);background:var(--surface2);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:0.78rem;font-weight:700;text-align:center;position:relative;overflow:hidden;padding:2px;color:var(--text);transition:all 0.15s;line-height:1.15;}
 .seat-cell:hover{border-color:var(--primary);}
 .seat-cell.disabled{background:repeating-linear-gradient(45deg,var(--surface2),var(--surface2) 4px,var(--border) 4px,var(--border) 5px);color:var(--text-secondary);}
 .seat-cell.filled{background:var(--primary);color:#fff;border-color:var(--primary);}
@@ -750,6 +750,28 @@ textarea{resize:vertical;min-height:80px;}
 .np-lb-imgwrap img{max-width:100%;max-height:68vh;border-radius:10px;object-fit:contain;}
 .np-lb-msg{font-size:0.86rem;color:var(--text-secondary);padding:30px 20px;}
 .np-lb-actions{display:flex;gap:8px;justify-content:center;}
+.home-todo-swap{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--border);background:var(--surface);color:var(--primary);border-radius:999px;padding:4px 10px;font-size:0.76rem;font-weight:700;cursor:pointer;font-family:inherit;margin-top:6px;-webkit-tap-highlight-color:transparent;}
+.home-todo-swap:active{transform:scale(0.95);}
+.home-todo-stage{position:relative;perspective:1500px;}
+.home-todo-page{position:absolute;left:0;top:0;width:100%;z-index:5;pointer-events:none;backface-visibility:hidden;-webkit-backface-visibility:hidden;will-change:transform,opacity;box-shadow:0 10px 34px rgba(0,0,0,0.22);border-radius:18px;}
+.home-today-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:2px 2px 8px;font-size:0.84rem;font-weight:800;color:var(--primary);}
+.home-today-head span{font-size:0.74rem;font-weight:600;color:var(--text-secondary);}
+.home-today-card{display:flex;align-items:center;gap:0.75em;padding:0.85em 0.9em;margin-bottom:8px;border-radius:18px;background:rgba(31,107,91,0.12);border:1.5px solid var(--primary);border-left-width:6px;}
+.home-today-check{width:22px;height:22px;border-radius:50%;border:2px solid var(--primary);background:var(--surface);flex-shrink:0;cursor:pointer;}
+.home-today-text{flex:1;min-width:0;font-size:1.02em;font-weight:800;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.home-today-x{border:none;background:none;color:var(--text-secondary);font-size:0.95rem;cursor:pointer;padding:4px 6px;border-radius:8px;flex-shrink:0;font-family:inherit;}
+.home-today-empty{padding:0.9em 1em;margin-bottom:8px;border-radius:18px;background:var(--surface2);color:var(--text-secondary);font-size:0.88em;font-weight:600;text-align:center;}
+.home-today-pick-label{margin:12px 2px 6px;font-size:0.76rem;font-weight:700;color:var(--text-secondary);}
+.home-today-pick-list{display:flex;flex-direction:column;gap:6px;max-height:250px;overflow-y:auto;padding:2px;}
+.home-today-pick{display:flex;align-items:center;gap:0.6em;padding:0.6em 0.9em;border-radius:14px;background:var(--surface);border:1.5px dashed var(--border);cursor:pointer;font-family:inherit;color:var(--text);text-align:left;width:100%;}
+.home-today-pick:hover{border-color:var(--primary);}
+.home-today-pick b{color:var(--primary);font-size:1.05em;flex-shrink:0;}
+.home-today-pick span{flex:1;min-width:0;font-size:0.9em;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.home-today-chip{background:var(--primary);color:#fff;border-radius:999px;padding:0.2em 0.65em;font-size:0.72em;font-weight:800;flex-shrink:0;}
+.seat-hist-row{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:14px 16px;margin-bottom:8px;background:var(--surface);border:1px solid var(--border);border-radius:14px;cursor:pointer;font-family:inherit;color:var(--text);text-align:left;}
+.seat-hist-row:hover{background:var(--surface2);}
+.seat-hist-date{font-weight:700;font-size:0.92rem;}
+.seat-hist-sub{font-size:0.76rem;color:var(--text-secondary);flex-shrink:0;}
 .seat-pick-chip{padding:7px 12px;border-radius:999px;border:1.5px solid var(--border);background:var(--surface2);font-size:0.82rem;font-weight:600;cursor:pointer;font-family:inherit;color:var(--text);}
 .seat-pick-chip.on{background:var(--primary);color:#fff;border-color:var(--primary);}
 .ank-picker-chip-class{background:rgba(31,107,91,0.12);border-color:var(--primary);color:var(--primary);}
@@ -1029,7 +1051,7 @@ body.has-fav-bar .main{padding-bottom:100px;}
  <div class="home-class-card-title" id="homeClassTitle"></div>
  <div class="home-class-pills" id="homeClassBadges"></div>
  </div>
- <div><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;"><div class="card-title" style="margin-bottom:0;">할 일</div><button onclick="showSection('memos',null)" style="display:flex;align-items:center;gap:4px;background:none;border:none;color:var(--text-secondary);font-family:inherit;font-size:0.8rem;font-weight:600;cursor:pointer;padding:4px 2px;margin-top:6px;">전체 보기<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button></div><div id="recentMemos"></div></div>
+ <div><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;"><div style="display:flex;align-items:center;gap:8px;"><div class="card-title" id="homeTodoTitle" style="margin-bottom:0;">할 일</div><button type="button" class="home-todo-swap" onclick="toggleHomeTodoMode()" title="할 일 ↔ 오늘 할 일"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h11l-3-3M17 17H6l3 3"></path></svg>변경</button></div><button onclick="showSection('memos',null)" style="display:flex;align-items:center;gap:4px;background:none;border:none;color:var(--text-secondary);font-family:inherit;font-size:0.8rem;font-weight:600;cursor:pointer;padding:4px 2px;margin-top:6px;">전체 보기<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button></div><div class="home-todo-stage" id="homeTodoStage"><div id="recentMemos"></div></div></div>
  <div><div class="card-title" style="margin-bottom:8px;">오늘 시간표</div><div id="miniTimetable"></div></div>
  </div>
  </div>
@@ -2708,11 +2730,76 @@ function _memoStatsHtml(){
  _dashStatCard('blue','완료',c.completed,'완료한 항목 보기',"selectMemoTab('completed')")+
  `</div>`;
 }
+/* 홈의 "할 일" 칸: 우선순위·기한 5개를 보여주는 "할 일"과, 내가 직접 골라 둔 "오늘 할 일"을 [변경] 버튼으로 책장 넘기듯 오간다.
+ 오늘 할 일은 해당 할 일에 todayDate(날짜)를 적어서 표시하므로 새 저장소가 필요 없고(할 일과 같이 서버에 저장되고),
+ 날짜가 지나면 저절로 오늘 것이 아니게 된다. */
+let _homeTodoMode=(()=>{try{return localStorage.getItem('homeTodoMode')==='today'?'today':'list';}catch(e){return 'list';}})();
+function _syncHomeTodoHeader(){
+ const el=document.getElementById('homeTodoTitle');
+ if(el)el.textContent=_homeTodoMode==='today'?'오늘 할 일':'할 일';
+}
+function toggleHomeTodoMode(){
+ const stage=document.getElementById('homeTodoStage'),cur=document.getElementById('recentMemos');
+ const goingToday=_homeTodoMode!=='today';
+ const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let page=null;
+ if(stage&&cur&&!reduce){
+  /* 지금 보이는 내용을 복사해 "넘어가는 종이"로 위에 얹고, 아래에는 바뀔 내용을 바로 그려 둔다 */
+  page=document.createElement('div');
+  page.className='home-todo-page';
+  page.innerHTML=cur.innerHTML;
+  page.style.background=getComputedStyle(document.body).backgroundColor||'var(--background)';
+  page.style.transformOrigin=goingToday?'left center':'right center';
+  stage.style.minHeight=cur.offsetHeight+'px';
+  stage.appendChild(page);
+ }
+ _homeTodoMode=goingToday?'today':'list';
+ try{localStorage.setItem('homeTodoMode',_homeTodoMode);}catch(e){}
+ updateHome();
+ if(page){
+  const deg=goingToday?-102:102;
+  const anim=page.animate([{transform:'rotateY(0deg)',opacity:1},{transform:`rotateY(${deg}deg)`,opacity:0.15}],{duration:620,easing:'cubic-bezier(0.55,0.05,0.25,1)',fill:'forwards'});
+  const done=()=>{page.remove();stage.style.minHeight='';};
+  anim.onfinish=done;anim.oncancel=done;
+  setTimeout(done,1000);   /* 백그라운드 탭 등에서 애니메이션이 멈춰도 넘어가는 종이가 남아 있지 않게 */
+ }
+}
+function homeTodoPick(id){
+ const items=DB.get('memoItems'),item=items.find(i=>i.id===id);
+ if(!item)return;
+ item.todayDate=_getLocalTodayStr();
+ DB.set('memoItems',items);
+ updateHome();
+}
+function homeTodoUnpick(id){
+ const items=DB.get('memoItems'),item=items.find(i=>i.id===id);
+ if(!item)return;
+ item.todayDate='';
+ DB.set('memoItems',items);
+ updateHome();
+}
+function _homeTodayHtml(allItems){
+ const todayStr=_getLocalTodayStr();
+ const d=new Date();
+ const label=`${d.getMonth()+1}월 ${d.getDate()}일 (${['일','월','화','수','목','금','토'][d.getDay()]})`;
+ const plain=i=>(i.text||'').replace(/<[^>]*>/g,'')||'(내용 없음)';
+ const sel=allItems.filter(i=>i.todayDate===todayStr);
+ const rest=allItems.filter(i=>i.todayDate!==todayStr);
+ /* 고르는 목록은 우선순위 → 기한 있는 것(가까운 순) → 나머지 순서 */
+ const rank=i=>i.priority?0:(i.deadline?1:2);
+ rest.sort((a,b)=>rank(a)-rank(b)||(rank(a)===1?String(a.deadline).localeCompare(String(b.deadline)):0));
+ const selHtml=sel.length?sel.map(i=>`<div class="home-today-card"><div class="home-today-check" onclick="event.stopPropagation();homeMemoItemClick(${i.id})" title="완료"></div><div class="home-today-text">${plain(i)}</div><button type="button" class="home-today-x" onclick="homeTodoUnpick(${i.id})" title="오늘 할 일에서 빼기">✕</button></div>`).join(''):'<div class="home-today-empty">아래 할 일을 눌러 오늘 할 일로 골라보세요</div>';
+ const restHtml=rest.length?`<div class="home-today-pick-label">할 일에서 고르기 · 눌러서 추가</div><div class="home-today-pick-list">${rest.map(i=>`<button type="button" class="home-today-pick" onclick="homeTodoPick(${i.id})"><b>＋</b><span>${plain(i)}</span></button>`).join('')}</div>`:'';
+ return `<div class="home-today-head">오늘 할 일 ${sel.length}개<span>${label}</span></div>${selHtml}${restHtml}`;
+}
 function updateHome(){
  renderCalendar();updateNavBadges();renderMiniTimetable();updateHeaderDate();buildMobileHero();buildHomeStats();
  const allItems=DB.get('memoItems').filter(i=>!i.completed);
  const lists=DB.get('memoLists');
  const c=document.getElementById('recentMemos');
+ _syncHomeTodoHeader();
+ if(_homeTodoMode==='today'){c.innerHTML=_homeTodayHtml(allItems);return;}
+ const _todayStrH=_getLocalTodayStr();
  const today=new Date();today.setHours(0,0,0,0);
  const priorityItems=allItems.filter(i=>i.priority);
  const priorityRank=new Map(priorityItems.map((it,idx)=>[it.id,idx+1]));
@@ -2733,7 +2820,7 @@ function updateHome(){
  <div style="font-size:1.02em;font-weight:700;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${plainText||'(내용 없음)'}</div>
  ${dateHint?`<div style="font-size:0.8em;color:var(--text-secondary);margin-top:0.15em;">${dateHint}</div>`:''}
  </div>
- <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">${item.priority?`<div class="priority-rank-badge" title="우선순위 ${priorityRank.get(item.id)}순위">${priorityRank.get(item.id)}</div>`:''}${dlHtml}</div>
+ <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">${item.priority?`<div class="priority-rank-badge" title="우선순위 ${priorityRank.get(item.id)}순위">${priorityRank.get(item.id)}</div>`:''}${item.todayDate===_todayStrH?'<span class="home-today-chip">오늘</span>':''}${dlHtml}</div>
  </div>`;
  }).join('');
  c.innerHTML=`<div style="display:flex;flex-direction:column;gap:8px;">${slotsHtml}</div>`;
@@ -6144,7 +6231,7 @@ function openSeatProgram(){
  <div class="seat-entry-icon">🪑</div>
  <div class="seat-entry-actions">
  <button class="btn btn-primary" onclick="startSeatWizard()">${saved?'새로 자리 만들기':'자리 만들기 시작'}</button>
- ${saved?`<button class="btn btn-secondary" onclick="viewSavedSeatChart()">이전 자리 보기</button>`:''}
+ ${saved?`<button class="btn btn-secondary" onclick="openSeatHistory()">자리 불러오기</button>`:''}
  </div>
  </div>`;
 }
@@ -6214,11 +6301,11 @@ function _seatSetSize(key,val){
  _seat.disabled=new Set(); /* 크기가 바뀌면 인덱스 체계가 달라지므로 초기화 */
  renderSeatStep1();
 }
-function _seatBuildGridHtml(mode){
+function _seatBuildGridHtml(mode,cellPx,compact){
  const{rows,cols,pairMode}=_seat;
- const cellTrack='min(72px,8vw)';
- const gapTrack=pairMode?'10px':'16px';
- const pairGapTrack='28px';
+ const cellTrack=cellPx?`${cellPx}px`:'min(72px,8vw)';
+ const gapTrack=compact?'6px':(pairMode?'10px':'16px');
+ const pairGapTrack=compact?'12px':'28px';
  /* 짝 형식일 땐 CSS gap을 균일하게 늘리는 대신, 짝 그룹 경계에만 별도의
  "여백 트랙"을 실제로 끼워 넣는다 — 그리드 트랙은 고정 크기라 margin으로
  특정 칸 사이만 벌리려 하면 다음 칸과 겹쳐버려 효과가 없기 때문이다. */
@@ -6227,7 +6314,7 @@ function _seatBuildGridHtml(mode){
  colTemplate.push(cellTrack);
  if(pairMode&&c%2===1&&c!==cols-1)colTemplate.push(pairGapTrack);
  }
- let html=`<div class="seat-grid" style="grid-template-columns:${colTemplate.join(' ')};column-gap:${gapTrack};">`;
+ let html=`<div class="seat-grid" style="${cellPx?`--seat-cell:${cellPx}px;`:''}grid-template-columns:${colTemplate.join(' ')};column-gap:${gapTrack};">`;
  for(let r=0;r<rows;r++){
  for(let c=0;c<cols;c++){
  const idx=r*cols+c;
@@ -6298,8 +6385,24 @@ function renderSeatStep2(){
  `;
 }
 let _seatModalKind=null,_seatFixedPicked=null,_seatTeacherMode='assign',_seatTeacherPicked=null;
+/* "학생 자리 지정" 팝업은 학생 목록 + 자리 배치도가 한꺼번에 들어가야 해서 기본 팝업 폭(480px)으로는 배치도가 옆/아래로 잘렸다.
+ 팝업을 넓히고, 배치도의 칸 크기를 들어갈 수 있는 폭·높이에 맞게 줄여서 한눈에 다 보이게 한다(너무 작아지면 최소 30px,
+ 그래도 안 들어가는 아주 좁은 화면에서만 옆으로 밀어서 본다). */
+const SEAT_FIXED_MODAL_W=760,SEAT_FIXED_LIST_H=150;
+function _seatFixedCompact(){return window.innerWidth<560;}  /* 폰: 칸 사이 간격을 줄여서 칸을 더 크게 */
+function _seatFixedCellPx(){
+ const{rows,cols,pairMode}=_seat;
+ const cp=_seatFixedCompact(),gap=cp?6:(pairMode?10:16),pairGap=cp?12:28,pairTracks=pairMode?Math.floor((cols-1)/2):0,tracks=cols+pairTracks;
+ const availW=Math.min(SEAT_FIXED_MODAL_W,window.innerWidth-40)-48-8;
+ const byW=(availW-pairTracks*pairGap-(tracks-1)*gap)/cols;
+ const availH=window.innerHeight*0.9-(SEAT_FIXED_LIST_H+215);   /* 215 = 제목·안내문·확인 버튼·여백(실측) */
+ const byH=(availH-(rows-1)*12)/rows;
+ return Math.max(30,Math.min(72,Math.floor(Math.min(byW,byH))));
+}
+function _seatSetModalWidth(px){const m=document.querySelector('#seatModal .modal');if(m)m.style.maxWidth=px+'px';}
 let _modalConfirmCallback=null;
 function openSeatSetting(kind){
+ _seatSetModalWidth(kind==='fixed'?SEAT_FIXED_MODAL_W:480);
  _seatModalKind=kind;
  _seatFixedPicked=null;_seatTeacherPicked=null;
  _modalConfirmCallback=renderSeatStep2;
@@ -6313,8 +6416,8 @@ function _renderSeatModalBody(){
  if(!body)return;
  if(_seatModalKind==='fixed'){
  body.innerHTML=`<p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:12px;">학생을 먼저 선택하고, 자리를 눌러 지정하세요. 지정된 자리를 다시 누르면 해제돼요.</p>
- <div class="seat-pick-list" style="margin-bottom:14px;">${_seat.students.map(s=>`<button type="button" class="seat-pick-chip${_seatFixedPicked===s.id?' on':''}" onclick="_seatFixedPick(${s.id})">${s.number?s.number+'번 ':''}${escHtml(s.name)}${s.fixedSeat!=null?' 📍':''}</button>`).join('')}</div>
- <div class="seat-grid-wrap">${_seatBuildGridHtml('fixed')}</div>`;
+ <div class="seat-pick-list" style="margin-bottom:14px;max-height:${SEAT_FIXED_LIST_H}px;">${_seat.students.map(s=>`<button type="button" class="seat-pick-chip${_seatFixedPicked===s.id?' on':''}" onclick="_seatFixedPick(${s.id})">${s.number?s.number+'번 ':''}${escHtml(s.name)}${s.fixedSeat!=null?' 📍':''}</button>`).join('')}</div>
+ <div class="seat-grid-wrap">${_seatBuildGridHtml('fixed',_seatFixedCellPx(),_seatFixedCompact())}</div>`;
  }else if(_seatModalKind==='gender'){
  body.innerHTML=`<div class="seat-pick-list">${_seat.students.map(s=>`
  <div style="display:flex;align-items:center;gap:8px;width:100%;padding:6px 2px;border-bottom:1px solid var(--border);">
@@ -6538,6 +6641,22 @@ function seatResultCellClick(idx){
  _seat.picked=null;
  renderSeatStep3();
 }
+/* 자리 저장은 반마다 "최근 것 한 개"만 덮어쓰던 방식에서, 저장할 때마다 날짜와 함께 기록(history)이 쌓이는 방식으로 바꿨다.
+ charts[반].{rows,cols,...,savedAt}는 예전처럼 가장 최근 저장본을 그대로 두고(다른 곳에서 그대로 읽는다), 그 안의 history에
+ 최신순으로 전체 기록을 보관한다. 기록이 없던 예전 데이터는 그 최근 저장본이 첫 기록이 된다. */
+const SEAT_HISTORY_MAX=100;
+function _seatSnap(e){return{rows:e.rows,cols:e.cols,pairMode:e.pairMode,viewMode:e.viewMode,disabled:[...(e.disabled||[])],seats:e.seats||[],savedAt:e.savedAt};}
+function _seatHistory(entry){
+ if(!entry)return[];
+ if(Array.isArray(entry.history)&&entry.history.length)return entry.history;
+ return entry.savedAt?[_seatSnap(entry)]:[];
+}
+function _seatSameLayout(a,b){
+ if(a.rows!==b.rows||a.cols!==b.cols||!!a.pairMode!==!!b.pairMode||a.viewMode!==b.viewMode)return false;
+ if([...(a.disabled||[])].sort((x,y)=>x-y).join()!==[...(b.disabled||[])].sort((x,y)=>x-y).join())return false;
+ const key=s=>(s.seats||[]).map(x=>x.seatIndex+':'+x.studentId).sort().join();
+ return key(a)===key(b);
+}
 function saveSeatChart(){
  if(!_seat||!_seat.result||!_seat.classId)return;
  const seats=Object.keys(_seat.result).map(k=>{
@@ -6546,10 +6665,17 @@ function saveSeatChart(){
  return{seatIndex:Number(k),studentId:sid,studentName:st?st.name:''};
  });
  const charts=DB.get('seatCharts');
- charts[_seat.classId]={
+ const history=_seatHistory(charts[_seat.classId]).slice();
+ const snap={
  rows:_seat.rows,cols:_seat.cols,pairMode:_seat.pairMode,viewMode:_seat.viewMode,
  disabled:[..._seat.disabled],seats,savedAt:Date.now()
  };
+ if(history.length&&_seatSameLayout(history[0],snap)){
+ showToast('이미 저장된 자리와 같아서 새 기록은 만들지 않았어요');
+ return;
+ }
+ history.unshift(snap);
+ charts[_seat.classId]={...snap,history:history.slice(0,SEAT_HISTORY_MAX)};
  DB.set('seatCharts',charts);
  showToast('💾 자리가 저장되었습니다');
 }
@@ -6576,10 +6702,24 @@ function _printAreaFit(areaId,contentSelector,orientation){
  },50);
 }
 function printSeatChart(){_printAreaFit('seatPrintArea','.seat-board-wrap','landscape');}
-function viewSavedSeatChart(){
+function _seatFmtDate(ms){
+ return new Date(ms).toLocaleString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'short',hour:'numeric',minute:'2-digit'});
+}
+/* "자리 불러오기": 저장한 날짜 목록(최신순)에서 고르면 그날 저장한 자리가 나온다 */
+function openSeatHistory(){
  const cls=_seatMyClass();
  if(!cls)return;
- const saved=DB.get('seatCharts')[cls.id];
+ const hist=_seatHistory(DB.get('seatCharts')[cls.id]);
+ const wrap=document.getElementById('hrProgramContent');
+ const rows=hist.map((h,i)=>`<button type="button" class="seat-hist-row" onclick="viewSavedSeatChart(${i})"><span class="seat-hist-date">${_seatFmtDate(h.savedAt)}</span><span class="seat-hist-sub">${h.rows}줄 × ${h.cols}열 · ${(h.seats||[]).length}명${i===0?' · 가장 최근':''}</span></button>`).join('');
+ wrap.innerHTML=`
+ <div class="seat-back-row"><button class="seat-back-btn" onclick="openSeatProgram()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></button><span class="seat-entry-title">자리 불러오기 — 저장한 날짜 선택</span></div>
+ ${rows||'<div class="ank-empty-note" style="padding:8px 0;">저장된 자리가 없어요</div>'}`;
+}
+function viewSavedSeatChart(idx){
+ const cls=_seatMyClass();
+ if(!cls)return;
+ const saved=_seatHistory(DB.get('seatCharts')[cls.id])[idx||0];
  if(!saved){showToast('저장된 자리가 없어요');return;}
  _seatResetState();
  _seat.rows=saved.rows;_seat.cols=saved.cols;_seat.pairMode=saved.pairMode;_seat.viewMode=saved.viewMode;
@@ -6589,9 +6729,9 @@ function viewSavedSeatChart(){
  _seat.step=3;_seat.picked=null;
  const wrap=document.getElementById('hrProgramContent');
  const gridHtml=_seatBuildGridHtml('result');
- const savedDate=new Date(saved.savedAt).toLocaleDateString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+ const savedDate=_seatFmtDate(saved.savedAt);
  wrap.innerHTML=`
- <div class="seat-back-row"><button class="seat-back-btn" onclick="openSeatProgram()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></button><span class="seat-entry-title">저장된 자리</span><span style="margin-left:auto;font-size:0.76rem;color:var(--text-secondary);">${savedDate} 저장</span></div>
+ <div class="seat-back-row"><button class="seat-back-btn" onclick="openSeatHistory()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></button><span class="seat-entry-title">저장된 자리</span><span style="margin-left:auto;font-size:0.76rem;color:var(--text-secondary);">${savedDate} 저장</span></div>
  <div id="seatPrintArea">
  ${_seatBoardWrapHtml(gridHtml)}
  </div>
@@ -6774,6 +6914,7 @@ function _cleanChangeDaily(delta){
 }
 let _cleanModalKind=null,_cleanDayExcludedPicked=null;
 function openCleanSetting(kind){
+ _seatSetModalWidth(480);
  _cleanModalKind=kind;
  _cleanDayExcludedPicked=null;
  _modalConfirmCallback=renderCleanStep2;
