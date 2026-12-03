@@ -757,6 +757,9 @@ textarea{resize:vertical;min-height:80px;}
 .home-today-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:2px 2px 8px;font-size:0.84rem;font-weight:800;color:var(--primary);}
 .home-today-head span{font-size:0.74rem;font-weight:600;color:var(--text-secondary);}
 .home-today-card{display:flex;align-items:center;gap:0.75em;padding:0.85em 0.9em;margin-bottom:8px;border-radius:18px;background:rgba(31,107,91,0.12);border:1.5px solid var(--primary);border-left-width:6px;}
+.home-today-card.done{background:var(--surface2);border-color:var(--border);border-left-color:var(--primary);}
+.home-today-card.done .home-today-text{text-decoration:line-through;color:var(--text-secondary);font-weight:600;}
+.home-today-check.done{background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:0.8rem;font-weight:800;}
 .home-today-check{width:22px;height:22px;border-radius:50%;border:2px solid var(--primary);background:var(--surface);flex-shrink:0;cursor:pointer;}
 .home-today-text{flex:1;min-width:0;font-size:1.02em;font-weight:800;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .home-today-x{border:none;background:none;color:var(--text-secondary);font-size:0.95rem;cursor:pointer;padding:4px 6px;border-radius:8px;flex-shrink:0;font-family:inherit;}
@@ -2784,22 +2787,25 @@ function _homeTodayHtml(allItems){
  const d=new Date();
  const label=`${d.getMonth()+1}월 ${d.getDate()}일 (${['일','월','화','수','목','금','토'][d.getDay()]})`;
  const plain=i=>(i.text||'').replace(/<[^>]*>/g,'')||'(내용 없음)';
- const sel=allItems.filter(i=>i.todayDate===todayStr);
- const rest=allItems.filter(i=>i.todayDate!==todayStr);
+ /* 오늘 할 일에 고른 것은 완료해도 여기 남겨 취소선으로 보여준다(할 일 탭에서는 완료로 넘어간다). 고르는 목록에는 미완료만. */
+ const sel=allItems.filter(i=>i.todayDate===todayStr).sort((a,b)=>(a.completed?1:0)-(b.completed?1:0));
+ const rest=allItems.filter(i=>i.todayDate!==todayStr&&!i.completed);
+ const doneN=sel.filter(i=>i.completed).length;
  /* 고르는 목록은 우선순위 → 기한 있는 것(가까운 순) → 나머지 순서 */
  const rank=i=>i.priority?0:(i.deadline?1:2);
  rest.sort((a,b)=>rank(a)-rank(b)||(rank(a)===1?String(a.deadline).localeCompare(String(b.deadline)):0));
- const selHtml=sel.length?sel.map(i=>`<div class="home-today-card"><div class="home-today-check" onclick="event.stopPropagation();homeMemoItemClick(${i.id})" title="완료"></div><div style="flex:1;min-width:0;"><div class="home-today-text">${plain(i)}</div>${_memoStudentBadgesHtml(i)}</div><button type="button" class="home-today-x" onclick="homeTodoUnpick(${i.id})" title="오늘 할 일에서 빼기">✕</button></div>`).join(''):'<div class="home-today-empty">아래 할 일을 눌러 오늘 할 일로 골라보세요</div>';
+ const selHtml=sel.length?sel.map(i=>`<div class="home-today-card${i.completed?' done':''}"><div class="home-today-check${i.completed?' done':''}" onclick="event.stopPropagation();homeMemoItemClick(${i.id})" title="${i.completed?'완료 취소':'완료'}">${i.completed?'✓':''}</div><div style="flex:1;min-width:0;"><div class="home-today-text">${plain(i)}</div>${_memoStudentBadgesHtml(i)}</div><button type="button" class="home-today-x" onclick="homeTodoUnpick(${i.id})" title="오늘 할 일에서 빼기">✕</button></div>`).join(''):'<div class="home-today-empty">아래 할 일을 눌러 오늘 할 일로 골라보세요</div>';
  const restHtml=rest.length?`<div class="home-today-pick-label">할 일에서 고르기 · 눌러서 추가</div><div class="home-today-pick-list">${rest.map(i=>`<button type="button" class="home-today-pick" onclick="homeTodoPick(${i.id})"><b>＋</b><span>${plain(i)}</span>${(i.studentNames&&i.studentNames.length)?`<span class="home-today-pick-tags">${i.studentNames.map(n=>`<span class="ank-inline-chip" style="margin:0;pointer-events:none;">${escHtml(n)}</span>`).join('')}</span>`:''}</button>`).join('')}</div>`:'';
- return `<div class="home-today-head">오늘 할 일 ${sel.length}개<span>${label}</span></div>${selHtml}${restHtml}`;
+ return `<div class="home-today-head">오늘 할 일 ${sel.length}개${doneN?` · ${doneN}개 완료`:''}<span>${label}</span></div>${selHtml}${restHtml}`;
 }
 function updateHome(){
  renderCalendar();updateNavBadges();renderMiniTimetable();updateHeaderDate();buildMobileHero();buildHomeStats();
- const allItems=DB.get('memoItems').filter(i=>!i.completed);
+ const _allMemoItems=DB.get('memoItems');
+ const allItems=_allMemoItems.filter(i=>!i.completed);
  const lists=DB.get('memoLists');
  const c=document.getElementById('recentMemos');
  _syncHomeTodoHeader();
- if(_homeTodoMode==='today'){c.innerHTML=_homeTodayHtml(allItems);return;}
+ if(_homeTodoMode==='today'){c.innerHTML=_homeTodayHtml(_allMemoItems);return;}
  const _todayStrH=_getLocalTodayStr();
  const today=new Date();today.setHours(0,0,0,0);
  const priorityItems=allItems.filter(i=>i.priority);
