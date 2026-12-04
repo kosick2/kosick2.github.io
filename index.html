@@ -765,7 +765,9 @@ textarea{resize:vertical;min-height:80px;}
 .home-today-x{border:none;background:none;color:var(--text-secondary);font-size:0.95rem;cursor:pointer;padding:4px 6px;border-radius:8px;flex-shrink:0;font-family:inherit;}
 .home-today-empty{padding:0.9em 1em;margin-bottom:8px;border-radius:18px;background:var(--surface2);color:var(--text-secondary);font-size:0.88em;font-weight:600;text-align:center;}
 .home-today-pick-label{margin:12px 2px 6px;font-size:0.76rem;font-weight:700;color:var(--text-secondary);}
-.home-today-pick-list{display:flex;flex-direction:column;gap:6px;max-height:250px;overflow-y:auto;padding:2px;}
+.home-today-add{display:block;margin:10px 2px 0;padding:2px 0;border:none;background:none;font-family:inherit;font-size:0.76rem;font-weight:700;color:var(--text-secondary);cursor:pointer;}
+.home-today-add:hover{color:var(--primary);}
+.home-today-pick-list{margin-top:10px;display:flex;flex-direction:column;gap:6px;max-height:250px;overflow-y:auto;padding:2px;}
 .home-today-pick{display:flex;align-items:center;gap:0.6em;padding:0.6em 0.9em;border-radius:14px;background:var(--surface);border:1.5px dashed var(--border);cursor:pointer;font-family:inherit;color:var(--text);text-align:left;width:100%;}
 .home-today-pick:hover{border-color:var(--primary);}
 .home-today-pick b{color:var(--primary);font-size:1.05em;flex-shrink:0;}
@@ -1286,6 +1288,14 @@ body.has-fav-bar .main{padding-bottom:100px;}
  <div class="modal-title"><span style="display:inline-flex;align-items:center;gap:8px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg><span>새 그룹 만들기</span></span></div>
  <div class="form-group"><label class="form-label">그룹 이름</label><input type="text" id="newNoteGroupName" spellcheck="false" placeholder="예: 업무 메모" onkeydown="if(event.key==='Enter')saveNewNoteGroup()"></div>
  <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('addNoteGroupModal')">취소</button><button class="btn btn-primary" onclick="saveNewNoteGroup()">만들기</button></div>
+ </div>
+</div>
+<!-- 모달: 홈에서 할 일 바로 추가 -->
+<div class="modal-overlay" id="homeTodoAddModal">
+ <div class="modal" style="max-width:380px;">
+ <div class="modal-title"><span>할 일 추가</span></div>
+ <div class="form-group"><input type="text" id="homeTodoAddInput" spellcheck="false" placeholder="할 일을 입력하세요 (기타 목록에 추가돼요)" onkeydown="if(event.key==='Enter'&&!event.isComposing)saveHomeTodoAdd()"></div>
+ <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('homeTodoAddModal')">취소</button><button class="btn btn-primary" onclick="saveHomeTodoAdd()">추가</button></div>
  </div>
 </div>
 <!-- 모달: 메모 목록 추가 -->
@@ -2782,6 +2792,27 @@ function homeTodoUnpick(id){
  DB.set('memoItems',items);
  updateHome();
 }
+/* 홈에서 바로 적은 할 일은 할 일 탭의 "기타" 목록(없으면 자동으로 만든다)에 들어간다. 오늘 할 일로는 홈에서 눌러 올린다. */
+function openHomeTodoAdd(){
+ const el=document.getElementById('homeTodoAddInput');
+ if(el)el.value='';
+ openModal('homeTodoAddModal');
+ setTimeout(()=>{if(el)el.focus();},60);
+}
+function saveHomeTodoAdd(){
+ const el=document.getElementById('homeTodoAddInput');
+ const text=(el.value||'').trim();
+ if(!text){showToast(' 할 일을 입력해주세요');return;}
+ const lists=DB.get('memoLists');
+ let list=lists.find(l=>(l.name||'').trim()==='기타');
+ if(!list){list={id:Date.now(),name:'기타',color:LIST_COLORS[3]};lists.push(list);DB.set('memoLists',lists);}
+ const items=DB.get('memoItems');
+ items.push({id:Date.now()+1,listId:list.id,text:escHtml(text),detail:'',completed:false,priority:false,deadline:'',studentIds:[],studentNames:[]});
+ DB.set('memoItems',items);
+ closeModal('homeTodoAddModal');
+ updateNavBadges();renderMemoSection();updateHome();
+ showToast(' 기타 목록에 추가했어요');
+}
 function _homeTodayHtml(allItems){
  const todayStr=_getLocalTodayStr();
  const d=new Date();
@@ -2795,7 +2826,7 @@ function _homeTodayHtml(allItems){
  const rank=i=>i.priority?0:(i.deadline?1:2);
  rest.sort((a,b)=>rank(a)-rank(b)||(rank(a)===1?String(a.deadline).localeCompare(String(b.deadline)):0));
  const selHtml=sel.length?sel.map(i=>`<div class="home-today-card${i.completed?' done':''}"><div class="home-today-check${i.completed?' done':''}" onclick="event.stopPropagation();homeMemoItemClick(${i.id})" title="${i.completed?'완료 취소':'완료'}">${i.completed?'✓':''}</div><div style="flex:1;min-width:0;"><div class="home-today-text">${plain(i)}</div>${_memoStudentBadgesHtml(i)}</div><button type="button" class="home-today-x" onclick="homeTodoUnpick(${i.id})" title="오늘 할 일에서 빼기">✕</button></div>`).join(''):'<div class="home-today-empty">아래 할 일을 눌러 오늘 할 일로 골라보세요</div>';
- const restHtml=rest.length?`<div class="home-today-pick-label">할 일에서 고르기 · 눌러서 추가</div><div class="home-today-pick-list">${rest.map(i=>`<button type="button" class="home-today-pick" onclick="homeTodoPick(${i.id})"><b>＋</b><span>${plain(i)}</span>${(i.studentNames&&i.studentNames.length)?`<span class="home-today-pick-tags">${i.studentNames.map(n=>`<span class="ank-inline-chip" style="margin:0;pointer-events:none;">${escHtml(n)}</span>`).join('')}</span>`:''}</button>`).join('')}</div>`:'';
+ const restHtml=(rest.length?`<div class="home-today-pick-list">${rest.map(i=>`<button type="button" class="home-today-pick" onclick="homeTodoPick(${i.id})"><b>＋</b><span>${plain(i)}</span>${(i.studentNames&&i.studentNames.length)?`<span class="home-today-pick-tags">${i.studentNames.map(n=>`<span class="ank-inline-chip" style="margin:0;pointer-events:none;">${escHtml(n)}</span>`).join('')}</span>`:''}</button>`).join('')}</div>`:'')+`<button type="button" class="home-today-add" onclick="openHomeTodoAdd()">＋ 할 일 추가</button>`;
  return `<div class="home-today-head">오늘 할 일 ${sel.length}개${doneN?` · ${doneN}개 완료`:''}<span>${label}</span></div>${selHtml}${restHtml}`;
 }
 function updateHome(){
