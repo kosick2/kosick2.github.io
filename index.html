@@ -665,6 +665,12 @@ textarea{resize:vertical;min-height:80px;}
 .hr-legend-item{display:flex;align-items:center;gap:4px;font-size:0.75rem;color:var(--text-secondary);}
 .hr-legend-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0;}
 .hr-att-item{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--surface2);border-radius:8px;margin-bottom:6px;}
+.att-pgrid{display:flex;gap:4px;width:100%;}
+.att-pcol{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;}
+.att-pcol span{font-size:0.62rem;font-weight:700;color:var(--text-secondary);white-space:nowrap;}
+.att-pcell{width:100%;height:34px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;font-family:inherit;font-size:1.05rem;font-weight:700;line-height:1;color:var(--text);padding:0;-webkit-tap-highlight-color:transparent;}
+.att-pcell.on{border-color:#F87171;background:rgba(248,113,113,0.14);color:#DC2626;}
+.att-pcell:disabled{cursor:default;}
 .hr-att-badge{padding:3px 8px;border-radius:20px;font-size:0.75rem;font-weight:600;flex-shrink:0;white-space:nowrap;}
 .hr-deadline-badge{font-size:0.72rem;padding:2px 8px;border-radius:20px;flex-shrink:0;font-weight:600;}
 .deadline-ok{background:rgba(52,211,153,0.2);color:#10B981;}
@@ -1587,13 +1593,13 @@ body.has-fav-bar .main{padding-bottom:100px;}
 </div>
 <!-- 모달: 출결 추가 -->
 <div class="modal-overlay" id="addAttModal">
- <div class="modal" style="max-width:400px;">
+ <div class="modal" style="max-width:460px;">
  <div class="modal-title"><span style="display:inline-flex;align-items:center;gap:8px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg><span>출결 기록 추가</span></span></div>
  <div class="form-group"><label class="form-label">학급</label><select id="attClassId" onchange="onAttClassChange(this.value)"></select></div>
  <div class="form-group"><label class="form-label">학생</label><select id="attStudentId"></select></div>
  <div class="form-row">
  <div class="form-group"><label class="form-label">유형</label>
- <select id="attType">
+ <select id="attType" onchange="onAttTypeChange()">
  <option value="tardy">지각</option>
  <option value="early_leave">조퇴</option>
  <option value="abs_reason">결과</option>
@@ -1602,6 +1608,7 @@ body.has-fav-bar .main{padding-bottom:100px;}
  </div>
  <div class="form-group"><label class="form-label">날짜</label><input type="date" id="attDate"></div>
  </div>
+ <div class="form-group"><label class="form-label">교시 <span id="attPeriodHint" style="font-size:0.75rem;color:var(--text-secondary);font-weight:400;"></span></label><div class="att-pgrid" id="attPeriodGrid"></div></div>
  <div class="form-group"><label class="form-label">메모</label><input type="text" id="attNote" spellcheck="false" placeholder="예: 병결, 가정사정 등"></div>
  <div style="font-size:0.8rem;color:var(--text-secondary);padding:8px 12px;background:rgba(79,70,229,0.1);border-radius:8px;margin-bottom:4px;"> 서류 제출 마감일(당일 포함 5일)이 자동 계산됩니다</div>
  <div class="modal-footer">
@@ -8137,7 +8144,7 @@ html+=`<div style="display:flex;align-items:center;gap:8px;font-size:0.83rem;pad
  if(attRecs.length){
  html+=`<div style="margin-bottom:12px;"><div style="font-size:0.82rem;font-weight:700;margin-bottom:8px;color:var(--text-secondary);"><span style="display:inline-flex;align-items:center;gap:5px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-4 9 4-9 4-9-4z"></path><path d="M7 11.5V15c0 1.7 2.2 3 5 3s5-1.3 5-3v-3.5"></path></svg><span>출결 기록</span></div>`;
  attRecs.forEach(r=>{const cls=classes.find(c=>c.id===r.classId);const stud=cls?.students.find(s=>s.id===r.studentId);const at=ATT_TYPES[r.type];const ds2=getDeadlineStatus(r.deadline);
-html+=`<div class="hr-att-item"><span class="hr-att-badge" style="background:${at?.color};color:${at?.textColor};">${at?.label}</span><div style="flex:1;min-width:0;"><div style="font-weight:600;font-size:0.88rem;">${stud?.name||'?'}</div>${r.note?`<div style="font-size:0.75rem;color:var(--text-secondary);">${r.note}</div>`:''}<div style="font-size:0.72rem;color:var(--text-secondary);">마감: ${r.deadline} <span class="hr-deadline-badge ${ds2.cls}">${ds2.text}</span></div></div>${r.documented?'<span style="font-size:0.75rem;color:#10B981;white-space:nowrap;">완료</span>':r.missedSubmission?`<span style="font-size:0.75rem;color:#94A3B8;white-space:nowrap;">미제출</span><button class="btn-icon" onclick="cancelMissedSubmission(${r.id})" title="미제출 취소"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"></path><path d="M3 13a9 9 0 1 0 3-7"></path></svg></button>`:`<button style="padding:4px 8px;font-size:0.72rem;font-weight:600;border-radius:6px;border:1px solid #94A3B8;background:rgba(148,163,184,0.15);color:#94A3B8;cursor:pointer;white-space:nowrap;" onclick="markMissedSubmission(${r.id})" title="미제출 처리">미제출</button><button class="btn-icon" onclick="markDocumented(${r.id})" title="제출완료"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"></path></svg></button>`}<button class="btn-icon" onclick="deleteAttRecord(${r.id})">✕</button></div>`;
+html+=`<div class="hr-att-item"><span class="hr-att-badge" style="background:${at?.color};color:${at?.textColor};">${at?.label}</span><div style="flex:1;min-width:0;"><div style="font-weight:600;font-size:0.88rem;">${stud?.name||'?'}</div>${(r.periods&&r.periods.length)?`<div style="font-size:0.75rem;color:var(--text-secondary);">교시: ${_attPeriodsText(r.periods)}</div>`:''}${r.note?`<div style="font-size:0.75rem;color:var(--text-secondary);">${r.note}</div>`:''}<div style="font-size:0.72rem;color:var(--text-secondary);">마감: ${r.deadline} <span class="hr-deadline-badge ${ds2.cls}">${ds2.text}</span></div></div>${r.documented?'<span style="font-size:0.75rem;color:#10B981;white-space:nowrap;">완료</span>':r.missedSubmission?`<span style="font-size:0.75rem;color:#94A3B8;white-space:nowrap;">미제출</span><button class="btn-icon" onclick="cancelMissedSubmission(${r.id})" title="미제출 취소"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"></path><path d="M3 13a9 9 0 1 0 3-7"></path></svg></button>`:`<button style="padding:4px 8px;font-size:0.72rem;font-weight:600;border-radius:6px;border:1px solid #94A3B8;background:rgba(148,163,184,0.15);color:#94A3B8;cursor:pointer;white-space:nowrap;" onclick="markMissedSubmission(${r.id})" title="미제출 처리">미제출</button><button class="btn-icon" onclick="markDocumented(${r.id})" title="제출완료"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"></path></svg></button>`}<button class="btn-icon" onclick="deleteAttRecord(${r.id})">✕</button></div>`;
  });html+=`</div>`;}
  if(fieldTrips.length){
  html+=`<div style="margin-bottom:12px;"><div style="font-size:0.82rem;font-weight:700;margin-bottom:8px;color:var(--text-secondary);"><span style="display:inline-flex;align-items:center;gap:5px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 20l-6-3V4l6 3 6-3 6 3v13l-6-3-6 3z"></path><path d="M9 4v13M15 7v13"></path></svg><span>현장체험학습</span></div>`;
@@ -8174,6 +8181,38 @@ return `<div style="display:flex;align-items:center;gap:8px;font-size:0.83rem;pa
  if(missedRecs.length){html+=buildMissedRecordsHtml(missedRecs,classes);}
  c.innerHTML=html;
 }
+/* 출결 교시 표시: 조회·1~7교시·종례 9칸. 유형마다 눌렀을 때 표시되는 범위가 다르다.
+ 지각=누른 칸까지 왼쪽 모두, 조퇴=누른 칸부터 오른쪽 모두, 결과=누른 칸만, 결석=전부(누르자마자). 저장은 표시된 칸 번호 배열(periods). */
+const ATT_PERIOD_LABELS=['조회','1교시','2교시','3교시','4교시','5교시','6교시','7교시','종례'];
+let _attMarks=ATT_PERIOD_LABELS.map(()=>false);
+function _attPeriodsText(idx){
+ if(!idx||!idx.length)return '';
+ const a=[...idx].sort((x,y)=>x-y),n=ATT_PERIOD_LABELS.length;
+ if(a.length===n)return '전 교시';
+ const runs=[];let s=a[0],p=a[0];
+ for(let i=1;i<=a.length;i++){if(a[i]!==p+1){runs.push([s,p]);s=a[i];}p=a[i];}
+ return runs.map(([x,y])=>x===y?ATT_PERIOD_LABELS[x]:ATT_PERIOD_LABELS[x]+'~'+ATT_PERIOD_LABELS[y]).join(', ');
+}
+function renderAttPeriodGrid(){
+ const g=document.getElementById('attPeriodGrid');if(!g)return;
+ const type=document.getElementById('attType').value,locked=type==='absent';
+ g.innerHTML=ATT_PERIOD_LABELS.map((lb,i)=>`<div class="att-pcol"><span>${lb}</span><button type="button" class="att-pcell${_attMarks[i]?' on':''}" ${locked?'disabled':''} onclick="attPeriodClick(${i})">${_attMarks[i]?'/':''}</button></div>`).join('');
+ const hint=document.getElementById('attPeriodHint');
+ if(hint)hint.textContent={tardy:'· 누른 칸까지 왼쪽 모두 표시',early_leave:'· 누른 칸부터 오른쪽 모두 표시',abs_reason:'· 누른 칸만 표시',absent:'· 결석은 모든 칸이 자동 표시'}[type]||'';
+}
+function onAttTypeChange(){
+ const type=document.getElementById('attType').value;
+ _attMarks=ATT_PERIOD_LABELS.map(()=>type==='absent');
+ renderAttPeriodGrid();
+}
+function attPeriodClick(i){
+ const type=document.getElementById('attType').value,n=_attMarks.length,on=_attMarks[i];
+ if(type==='absent')return;
+ if(type==='abs_reason')_attMarks[i]=!on;
+ else if(type==='early_leave'){if(on){for(let k=0;k<=i;k++)_attMarks[k]=false;}else{for(let k=i;k<n;k++)_attMarks[k]=true;}}
+ else if(type==='tardy'){if(on){for(let k=i;k<n;k++)_attMarks[k]=false;}else{for(let k=0;k<=i;k++)_attMarks[k]=true;}}
+ renderAttPeriodGrid();
+}
 /* 출결 추가 */
 function openAddAttModal(){
  const classes=DB.get('classes');if(!classes.length){showToast(' 먼저 학급을 추가해주세요');return;}
@@ -8182,6 +8221,7 @@ function openAddAttModal(){
  onAttClassChange(sel.value);
  document.getElementById('attDate').value=hrSelectedDate||new Date().toISOString().split('T')[0];
  document.getElementById('attNote').value='';
+ onAttTypeChange();
  openModal('addAttModal');
 }
 function onAttClassChange(classId){const cls=DB.get('classes').find(c=>c.id==classId);const sel=document.getElementById('attStudentId');if(!cls){sel.innerHTML='';return;}const sorted=[...cls.students].sort((a,b)=>(a.number??9999)-(b.number??9999));sel.innerHTML=sorted.map(s=>`<option value="${s.id}">${s.number?s.number+'번 ':''}${s.name}</option>`).join('');}
@@ -8194,7 +8234,7 @@ function saveAttRecord(){
  if(!classId||!studentId||!date){showToast(' 모든 항목을 입력해주세요');return;}
  const deadline=calcAttDeadline(date);
  const recs=DB.get('attendanceRecords');
- recs.push({id:Date.now(),classId,studentId,type,date,deadline,documented:false,note});
+ recs.push({id:Date.now(),classId,studentId,type,date,deadline,documented:false,note,periods:_attMarks.map((v,i)=>v?i:-1).filter(i=>i>=0)});
  DB.set('attendanceRecords',recs);
  closeModal('addAttModal');
  renderHrCalendar();renderHrUnsubmitted();
