@@ -7901,13 +7901,18 @@ function _setArcFabOpen(open){
   if(main)main.innerHTML=_HOME_FAB_SVG;
  }
 }
-/* 더블탭 판정은 "핸들러가 실행된 시각"이 아니라 터치가 실제로 일어난 시각(e.timeStamp)으로 한다.
- 메뉴를 처음 열 때(이모지 8개 첫 렌더링)는 폰에서 메인 스레드가 잠깐 멈춰서 두 번째 탭의 핸들러가
- 늦게 실행되는데, 실행 시각으로 재면 빠르게 두 번 눌러도 간격이 길어 보여 홈으로 안 갔다. */
-let _arcFabLastTap=-1e9;
+/* 더블탭 판정: click 이벤트의 시각은 "터치한 시각"이 아니라 "브라우저가 click을 만든 시각"이라, 메뉴를 처음 열 때(이모지 8개
+ 첫 렌더링·애니메이션)처럼 메인 스레드가 잠깐 멈추면 두 번째 click이 늦게 만들어져 빠르게 두 번 눌러도 간격이 길어 보였다
+ (닫을 때는 일이 가벼워 멀쩡했다). 그래서 손가락이 실제로 화면에 닿은 시각(pointerdown의 timeStamp, 멈춰 있어도 그대로 보존됨)으로 잰다. */
+let _arcFabDownPrev=-1e9,_arcFabDownCur=-1e9,_arcFabLastTap=-1e9;
+document.addEventListener('pointerdown',e=>{
+ if(e.target&&e.target.closest&&e.target.closest('#arcFabMain')){_arcFabDownPrev=_arcFabDownCur;_arcFabDownCur=e.timeStamp;}
+},{passive:true,capture:true});
 function arcFabTap(e){
  const now=(e&&typeof e.timeStamp==='number')?e.timeStamp:performance.now();
- if(now-_arcFabLastTap<400){_arcFabLastTap=-1e9;_setArcFabOpen(false);showSection('home',null);return;}
+ const byTouch=_arcFabDownPrev>-1e8&&_arcFabDownCur-_arcFabDownPrev<450;
+ const byClick=now-_arcFabLastTap<400;
+ if(byTouch||byClick){_arcFabLastTap=-1e9;_arcFabDownPrev=_arcFabDownCur=-1e9;_setArcFabOpen(false);showSection('home',null);return;}
  _arcFabLastTap=now;
  _setArcFabOpen(!_arcFabOpen);
 }
