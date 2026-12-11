@@ -1130,11 +1130,12 @@ body.has-fav-bar .main{padding-bottom:100px;}
  </div>
  <div id="sgibuSection" class="student-tab">
  <div class="section-header" style="margin-bottom:16px;display:flex;align-items:center;"><div style="font-size:1rem;font-weight:600;">생활기록부 작성</div><div id="sgibuSemesterSelectArea"></div></div>
- <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
- <label style="font-size:0.88rem;color:var(--text-secondary);">학급 선택</label>
- <select class="sgibu-class-select" id="sgibuClassSelect" onchange="renderSgibuSection(this.value)">
+ <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;flex-wrap:wrap;">
+ <label style="font-size:0.88rem;color:var(--text-secondary);white-space:nowrap;">학급 선택</label>
+ <select class="sgibu-class-select" id="sgibuClassSelect" style="flex:0 1 calc(50% - 90px);min-width:150px;" onchange="renderSgibuSection(this.value)">
  <option value="">-- 학급을 선택하세요 --</option>
  </select>
+ <button type="button" onclick="openSgibuAddCategoryTop()" style="padding:8px 14px;border:2px dashed var(--border);border-radius:8px;background:transparent;color:var(--text-secondary);cursor:pointer;font-size:0.85rem;font-family:inherit;white-space:nowrap;" title="국제교류, 또래 멘토링처럼 자율자치활동에 덧붙일 항목을 따로 만들 수 있어요">+ 생기부 항목 추가</button>
  <span id="sgibuSaveStatus" style="font-size:0.78rem;color:var(--text-secondary);margin-left:auto;"></span>
  </div>
  <div id="sgibuContent"></div>
@@ -9706,6 +9707,10 @@ function deleteSgibuCategoryFromModal(){
  closeModal('editSgibuCategoryModal');
  deleteSgibuCategory(id);
 }
+function openSgibuAddCategoryTop(){
+ if(!_sgibuCurrentClassId){showToast(' 학급을 먼저 선택해주세요');return;}
+ openAddSgibuCategoryForClass(_sgibuCurrentClassId);
+}
 function openAddSgibuCategoryForClass(classId){
  _sgibuNewCatClassId=classId;
  openModal('addSgibuCategoryModal');
@@ -9725,8 +9730,7 @@ function renderSgibuSection(classId){
  const sorted=[...cls.students].sort((a,b)=>(a.number??9999)-(b.number??9999));
  const CATS=getSgibuCategories();
  const currentCat=CATS.find(ct=>ct.id===_sgibuCurrentCategory)||CATS[0];
- const catNav=`<button onclick="openAddSgibuCategoryForClass(${classId})" style="padding:7px 10px;border:2px dashed var(--border);border-radius:8px;background:transparent;color:var(--text-secondary);cursor:pointer;font-size:0.8rem;font-family:inherit;transition:all 0.2s;white-space:nowrap;flex-shrink:0;" title="새 항목 추가">+ 항목 추가</button>`
- +CATS.map(cat=>{
+ const catNav=CATS.map(cat=>{
  const isActive=_sgibuCurrentCategory===cat.id;
  const _catLim=getSgibuClassLimit(classId,cat.id);
  const limitParts=[];
