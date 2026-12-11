@@ -1129,14 +1129,17 @@ body.has-fav-bar .main{padding-bottom:100px;}
  <div id="evalListContent"></div>
  </div>
  <div id="sgibuSection" class="student-tab">
- <div class="section-header" style="margin-bottom:16px;display:flex;align-items:center;"><div style="font-size:1rem;font-weight:600;">생활기록부 작성</div><div id="sgibuSemesterSelectArea"></div></div>
- <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;flex-wrap:wrap;">
+ <div class="section-header" style="margin-bottom:16px;display:flex;align-items:center;"><div style="font-size:1rem;font-weight:600;">생활기록부 작성</div><span id="sgibuSaveStatus" style="font-size:0.78rem;color:var(--text-secondary);margin-left:auto;padding-right:10px;"></span><div id="sgibuSemesterSelectArea"></div></div>
+ <div id="sgibuCatBar" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;align-items:center;"></div>
+ <div id="sgibuClassBar" style="display:flex;align-items:center;gap:10px;margin-bottom:20px;flex-wrap:wrap;">
  <label style="font-size:0.88rem;color:var(--text-secondary);white-space:nowrap;">학급 선택</label>
- <select class="sgibu-class-select" id="sgibuClassSelect" style="flex:0 1 calc(50% - 90px);min-width:150px;" onchange="renderSgibuSection(this.value)">
+ <select class="sgibu-class-select" id="sgibuClassSelect" style="flex:0 1 50%;min-width:150px;" onchange="renderSgibuSection(this.value)">
  <option value="">-- 학급을 선택하세요 --</option>
  </select>
- <button type="button" onclick="openSgibuAddCategoryTop()" style="padding:8px 14px;border:2px dashed var(--border);border-radius:8px;background:transparent;color:var(--text-secondary);cursor:pointer;font-size:0.85rem;font-family:inherit;white-space:nowrap;" title="국제교류, 또래 멘토링처럼 자율자치활동에 덧붙일 항목을 따로 만들 수 있어요">+ 생기부 항목 추가</button>
- <span id="sgibuSaveStatus" style="font-size:0.78rem;color:var(--text-secondary);margin-left:auto;"></span>
+ </div>
+ <div id="sgibuStudentBar" style="display:none;align-items:center;gap:10px;margin-bottom:20px;flex-wrap:wrap;">
+ <span style="font-size:0.88rem;color:var(--text-secondary);">이 항목에 쓸 학생을 직접 추가하세요</span>
+ <button type="button" class="btn btn-secondary" onclick="openSgibuStudentModal()" style="padding:7px 14px;font-size:0.85rem;">+ 학생 추가</button>
  </div>
  <div id="sgibuContent"></div>
  </div>
@@ -1670,6 +1673,18 @@ body.has-fav-bar .main{padding-bottom:100px;}
  </div>
  <p style="font-size:0.78rem;color:var(--text-secondary);margin-top:-4px;">0 입력 시 제한 없이 기존 경고 기준(500자/1000바이트)이 적용됩니다.</p>
  <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('addSgibuCategoryModal')">취소</button><button class="btn btn-primary" onclick="saveNewSgibuCategory()">추가</button></div>
+ </div>
+</div>
+<!-- 모달: 생기부 추가 항목의 학생 -->
+<div class="modal-overlay" id="sgibuStudentModal">
+ <div class="modal" style="max-width:380px;">
+ <div class="modal-title"><span id="sgibuStuModalTitle">학생 추가</span></div>
+ <div class="form-row">
+ <div class="form-group"><label class="form-label">학번</label><input type="text" id="sgibuStuNumber" spellcheck="false" placeholder="예: 20615" onkeydown="if(event.key==='Enter'&&!event.isComposing)document.getElementById('sgibuStuName').focus()"></div>
+ <div class="form-group"><label class="form-label">이름 *</label><input type="text" id="sgibuStuName" spellcheck="false" onkeydown="if(event.key==='Enter'&&!event.isComposing)saveSgibuStudent()"></div>
+ </div>
+ <div class="form-group"><label class="form-label">성취도</label><select id="sgibuStuLevel"><option value="">미설정</option><option value="상">상</option><option value="중상">중상</option><option value="중">중</option><option value="중하">중하</option><option value="하">하</option></select></div>
+ <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('sgibuStudentModal')">취소</button><button class="btn btn-primary" onclick="saveSgibuStudent()">완료</button></div>
  </div>
 </div>
 <!-- 모달: 생기부 항목 수정 -->
@@ -9580,7 +9595,7 @@ function setSgibuSemester(year,sem){
  _sgibuYear=Number(year);_sgibuSemester=Number(sem);
  localStorage.setItem('sgibuSemesterSel',JSON.stringify({year:_sgibuYear,sem:_sgibuSemester}));
  if(window._syncSettings)window._syncSettings();
- if(_sgibuCurrentClassId)renderSgibuSection(_sgibuCurrentClassId);
+ renderSgibuSection(_sgibuCurrentClassId);
 }
 function _sgibuSemesterSelectHtml(){
  _sgibuInitSemester();
@@ -9604,8 +9619,7 @@ function initSgibuSection(){
  sel.innerHTML='<option value="">-- 학급을 선택하세요 --</option>'+classes.map(c=>`<option value="${c.id}" ${c.id===_sgibuCurrentClassId?'selected':''}>${c.grade}학년 ${c.classNum}반</option>`).join('');
  const cats=getSgibuCategories();
  if(!cats.find(c=>c.id===_sgibuCurrentCategory))_sgibuCurrentCategory=cats[0]?.id||'subject';
- if(_sgibuCurrentClassId)renderSgibuSection(_sgibuCurrentClassId);
- else document.getElementById('sgibuContent').innerHTML=`<div class="empty-state"><div class="empty-icon"></div><p>학급을 선택하면 학생 목록이 표시됩니다</p></div>`;
+ renderSgibuSection(_sgibuCurrentClassId);
 }
 
 function getSgibuByteLength(str){
@@ -9636,14 +9650,13 @@ function saveNewSgibuCategory(){
  const maxByte=Number(document.getElementById('newSgibuCatMaxByte').value)||0;
  const cats=getSgibuCategories();
  const newId='custom_sgibu_'+Date.now();
- cats.push({id:newId,label});
+ cats.push({id:newId,label,students:[]});
  DB.set('sgibuCategories',cats);
- if(_sgibuNewCatClassId&&(maxChar>0||maxByte>0)){
- setSgibuClassLimit(_sgibuNewCatClassId,newId,maxChar,maxByte);
- }
+ if(maxChar>0||maxByte>0)setSgibuClassLimit('c_'+newId,newId,maxChar,maxByte);
  _sgibuNewCatClassId=null;
+ _sgibuCurrentCategory=newId;
  closeModal('addSgibuCategoryModal');
- if(_sgibuCurrentClassId)renderSgibuSection(_sgibuCurrentClassId);
+ renderSgibuSection(_sgibuCurrentClassId);
  showToast(' 항목이 추가되었습니다');
 }
 function saveEditSgibuCategory(){
@@ -9661,7 +9674,7 @@ function saveEditSgibuCategory(){
  _sgibuCatSettingsClassId=null;
  }
  closeModal('editSgibuCategoryModal');
- if(_sgibuCurrentClassId)renderSgibuSection(_sgibuCurrentClassId);
+ renderSgibuSection(_sgibuCurrentClassId);
  showToast(' 수정되었습니다');
 }
 function deleteSgibuCategory(catId){
@@ -9670,7 +9683,7 @@ function deleteSgibuCategory(catId){
  const cats=getSgibuCategories().filter(c=>c.id!==catId);
  DB.set('sgibuCategories',cats);
  if(_sgibuCurrentCategory===catId)_sgibuCurrentCategory=cats[0]?.id||'subject';
- if(_sgibuCurrentClassId)renderSgibuSection(_sgibuCurrentClassId);
+ renderSgibuSection(_sgibuCurrentClassId);
  showToast(' 항목이 삭제되었습니다');
 }
 function getSgibuClassLimit(classId,catId){
@@ -9708,8 +9721,10 @@ function deleteSgibuCategoryFromModal(){
  deleteSgibuCategory(id);
 }
 function openSgibuAddCategoryTop(){
- if(!_sgibuCurrentClassId){showToast(' 학급을 먼저 선택해주세요');return;}
- openAddSgibuCategoryForClass(_sgibuCurrentClassId);
+ _sgibuNewCatClassId=null;
+ ['newSgibuCatLabel','newSgibuCatMaxChar','newSgibuCatMaxByte'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+ openModal('addSgibuCategoryModal');
+ setTimeout(()=>{const el=document.getElementById('newSgibuCatLabel');if(el)el.focus();},60);
 }
 function openAddSgibuCategoryForClass(classId){
  _sgibuNewCatClassId=classId;
@@ -9719,46 +9734,65 @@ function switchSgibuCategory(categoryId,classId){
  _sgibuCurrentCategory=categoryId;
  renderSgibuSection(classId);
 }
+function _sgibuNatCmp(a,b){return String(a.number??'').localeCompare(String(b.number??''),'ko',{numeric:true})||String(a.name||'').localeCompare(String(b.name||''),'ko');}
+/* 기본 4개 항목은 "학급 선택 → 그 학급 학생"으로, 추가한 항목은 학급과 무관하게 직접 적어 넣은 학생 명단(cat.students)으로 쓴다.
+ 추가 항목의 점수/내용/성취도/완료 표시는 기존과 같은 저장소를 쓰되, 학급 번호 자리에 'c_항목id'를 넣어 학급 것과 겹치지 않게 한다. */
+function _sgibuIsCustom(catId){return !SGIBU_FIXED_IDS.includes(catId);}
 function renderSgibuSection(classId){
  _sgibuCurrentClassId=classId?Number(classId):null;
  const c=document.getElementById('sgibuContent');if(!c)return;
- if(!classId){c.innerHTML=`<div class="empty-state"><div class="empty-icon"></div><p>학급을 선택하면 학생 목록이 표시됩니다</p></div>`;return;}
- const cls=DB.get('classes').find(cl=>cl.id===Number(classId));
- if(!cls||!cls.students.length){c.innerHTML=`<div class="empty-state"><div class="empty-icon"></div><p>이 학급에 학생이 없어요</p></div>`;return;}
- const records=DB.get('sgibuRecords')||{};
- const classRecords=records[_sgibuStorageKey(classId)]||{};
- const sorted=[...cls.students].sort((a,b)=>(a.number??9999)-(b.number??9999));
+ const curCid=_sgibuCurrentClassId;
  const CATS=getSgibuCategories();
  const currentCat=CATS.find(ct=>ct.id===_sgibuCurrentCategory)||CATS[0];
- const catNav=CATS.map(cat=>{
+ _sgibuCurrentCategory=currentCat.id;
+ const isCustom=_sgibuIsCustom(currentCat.id);
+ /* 항목 막대(맨 위) */
+ const bar=document.getElementById('sgibuCatBar');
+ if(bar){
+ bar.innerHTML=CATS.map(cat=>{
  const isActive=_sgibuCurrentCategory===cat.id;
- const _catLim=getSgibuClassLimit(classId,cat.id);
+ const _catLim=getSgibuClassLimit(_sgibuIsCustom(cat.id)?'c_'+cat.id:curCid,cat.id);
  const limitParts=[];
  if(_catLim.maxChar>0)limitParts.push(_catLim.maxChar+'자');
  if(_catLim.maxByte>0)limitParts.push(_catLim.maxByte+'B');
  const limitInfo=limitParts.length?`<span style="font-size:0.65rem;margin-left:3px;opacity:0.85;">(${limitParts.join('/')})</span>`:'';
- return `<button onclick="switchSgibuCategory('${cat.id}',${classId})" style="padding:7px 12px;border:1px solid var(--border);border-radius:8px;background:${isActive?'var(--primary)':'var(--surface2)'};color:${isActive?'white':'var(--text-secondary)'};cursor:pointer;font-size:0.8rem;font-family:inherit;transition:all 0.2s;white-space:nowrap;display:inline-flex;align-items:center;gap:2px;flex-shrink:0;">${escHtml(cat.label)}${limitInfo}</button>`;
- }).join('');
- const catLabel=currentCat?.label||'';
- const {maxChar,maxByte}=getSgibuClassLimit(classId,_sgibuCurrentCategory);
+ return `<button onclick="switchSgibuCategory('${cat.id}',${curCid||'null'})" style="padding:7px 12px;border:1px solid var(--border);border-radius:8px;background:${isActive?'var(--primary)':'var(--surface2)'};color:${isActive?'white':'var(--text-secondary)'};cursor:pointer;font-size:0.8rem;font-family:inherit;transition:all 0.2s;white-space:nowrap;display:inline-flex;align-items:center;gap:2px;flex-shrink:0;">${escHtml(cat.label)}${limitInfo}</button>`;
+ }).join('')+`<button onclick="openSgibuAddCategoryTop()" style="padding:7px 10px;border:2px dashed var(--border);border-radius:8px;background:transparent;color:var(--text-secondary);cursor:pointer;font-size:0.8rem;font-family:inherit;white-space:nowrap;flex-shrink:0;" title="국제교류, 또래 멘토링처럼 자율자치활동에 덧붙일 항목을 따로 만들 수 있어요">+ 항목 추가</button>`;
+ }
+ const classBar=document.getElementById('sgibuClassBar'),stuBar=document.getElementById('sgibuStudentBar');
+ if(classBar)classBar.style.display=isCustom?'none':'flex';
+ if(stuBar)stuBar.style.display=isCustom?'flex':'none';
+ let list,cls=null,owner;
+ if(isCustom){
+ owner='c_'+currentCat.id;
+ list=[...(currentCat.students||[])].sort(_sgibuNatCmp);
+ if(!list.length){c.innerHTML=`<div class="empty-state"><div class="empty-icon"></div><p>아직 학생이 없어요<br>위의 "+ 학생 추가"로 이 항목에 쓸 학생을 직접 넣어보세요</p></div>`;return;}
+ }else{
+ if(!curCid){c.innerHTML=`<div class="empty-state"><div class="empty-icon"></div><p>학급을 선택하면 학생 목록이 표시됩니다</p></div>`;return;}
+ cls=DB.get('classes').find(cl=>cl.id===curCid);
+ if(!cls||!cls.students.length){c.innerHTML=`<div class="empty-state"><div class="empty-icon"></div><p>이 학급에 학생이 없어요</p></div>`;return;}
+ owner=curCid;
+ list=[...cls.students].sort((a,b)=>(a.number??9999)-(b.number??9999));
+ }
+ const records=DB.get('sgibuRecords')||{};
+ const classRecords=records[_sgibuStorageKey(owner)]||{};
+ const catLabel=currentCat.label||'';
+ const {maxChar,maxByte}=getSgibuClassLimit(owner,_sgibuCurrentCategory);
  const limitHint=(maxChar>0||maxByte>0)?` <span style="font-size:0.78rem;color:var(--text-secondary);font-weight:400;">(목표: ${maxChar>0?maxChar+'자':''}${maxChar>0&&maxByte>0?' / ':''}${maxByte>0?maxByte+' 바이트':''})</span>`:'';
- c.innerHTML=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;align-items:center;">${catNav}</div>
- <div class="card" style="padding:0;overflow:hidden;">
+ const titleText=isCustom?`${escHtml(catLabel)} — 참여 학생 ${list.length}명`:`${cls.grade}학년 ${cls.classNum}반 — ${escHtml(catLabel)}`;
+ c.innerHTML=`<div class="card" style="padding:0;overflow:hidden;">
  <div style="padding:12px 16px;background:var(--surface2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
- <span style="font-weight:700;font-size:0.95rem;">${cls.grade}학년 ${cls.classNum}반 — ${catLabel}${limitHint}</span>
+ <span style="font-weight:700;font-size:0.95rem;">${titleText}${limitHint}</span>
  <div style="display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;align-items:center;">
- <button onclick="openSgibuCatSettings(${classId},'${_sgibuCurrentCategory}')" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid rgba(129,140,248,0.5);background:rgba(79,70,229,0.12);color:var(--primary-light);cursor:pointer;font-family:inherit;">항목 설정</button>
- <button onclick="openSgibuAiModal()" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font-family:inherit;"> AI 설정</button>
- <button onclick="runSgibuAiReview(${classId},'${_sgibuCurrentCategory}')" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid rgba(129,140,248,0.5);background:rgba(79,70,229,0.15);color:var(--primary-light);cursor:pointer;font-family:inherit;"> AI 검토 시작</button>
- <button onclick="exportSgibuToExcel(${classId})" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid rgba(52,211,153,0.5);background:rgba(16,185,129,0.15);color:#10B981;cursor:pointer;font-family:inherit;"> Excel 내보내기</button>
- <button onclick="importSgibuFromExcel(${classId})" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid rgba(96,165,250,0.5);background:rgba(59,130,246,0.15);color:#60A5FA;cursor:pointer;font-family:inherit;"> Excel 가져오기</button>
- <input type="file" id="sgibuImportInput" accept=".xlsx,.xls" style="display:none" onchange="handleSgibuExcelFile(event,${classId})">
- <button onclick="clearSgibuAiResults(${classId})" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text-secondary);cursor:pointer;font-family:inherit;">✕ 결과 지우기</button>
+ <button onclick="openSgibuCatSettings('${owner}','${_sgibuCurrentCategory}')" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid rgba(129,140,248,0.5);background:rgba(79,70,229,0.12);color:var(--primary-light);cursor:pointer;font-family:inherit;">항목 설정</button>
+ <button onclick="exportSgibuToExcel(${curCid||'null'})" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid rgba(52,211,153,0.5);background:rgba(16,185,129,0.15);color:#10B981;cursor:pointer;font-family:inherit;"> Excel 내보내기</button>
+ ${isCustom?'':`<button onclick="importSgibuFromExcel(${curCid})" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid rgba(96,165,250,0.5);background:rgba(59,130,246,0.15);color:#60A5FA;cursor:pointer;font-family:inherit;"> Excel 가져오기</button>
+ <input type="file" id="sgibuImportInput" accept=".xlsx,.xls" style="display:none" onchange="handleSgibuExcelFile(event,${curCid})">`}
  </div>
  </div>
  <div id="sgibuAiProgressBar" style="padding:0 14px;"></div>
  <div class="sgibu-layout" style="padding:0 16px;">
- ${sorted.map(s=>{
+ ${list.map(s=>{
  const sr=classRecords[s.id];
  let text='';
  if(typeof sr==='string'){text=_sgibuCurrentCategory==='subject'?sr:'';}
@@ -9770,36 +9804,87 @@ function renderSgibuSection(classId){
  else{if(charLen>500)charColor='sgibu-limit-over';else if(charLen>400)charColor='sgibu-limit-warn';}
  if(maxByte>0){const diff=maxByte-byteLen;if(diff<0){byteColor='sgibu-limit-over';byteDisplay=`${byteLen}/${maxByte}B`;}else if(diff<=Math.max(Math.floor(maxByte*0.1),20)){byteColor='sgibu-limit-warn';byteDisplay=`${byteLen}/${maxByte}B`;}else{byteDisplay=`${byteLen}/${maxByte}B`;}}
  else{if(byteLen>1000)byteColor='sgibu-limit-over';else if(byteLen>800)byteColor='sgibu-limit-warn';}
- const _sLevel=getSgibuStudentLevel(classId,s.id);
+ const _sLevel=getSgibuStudentLevel(owner,s.id);
  const _sLv=SGIBU_LEVELS.find(l=>l.id===_sLevel);
  const _sLvStyle=_sLv?`background:${_sLv.color};color:${_sLv.textColor};border-color:transparent;`:`background:var(--surface2);color:var(--text-secondary);border:1px dashed var(--border);`;
- const _sLvPopup=[{id:'',label:'미설정',bg:'var(--surface2)',tc:'var(--text-secondary)'},...SGIBU_LEVELS].map(lv=>`<button class="sgibu-level-popup-btn" onclick="event.stopPropagation();setSgibuAchievement('${classId}',${s.id},'${lv.id}')" style="background:${lv.bg||lv.color};color:${lv.tc||lv.textColor};">${lv.label||lv.id}</button>`).join('');
- const _sDoneKey=_sgibuStorageKey(classId)+'_'+_sgibuCurrentCategory;
+ const _sLvPopup=[{id:'',label:'미설정',bg:'var(--surface2)',tc:'var(--text-secondary)'},...SGIBU_LEVELS].map(lv=>`<button class="sgibu-level-popup-btn" onclick="event.stopPropagation();setSgibuAchievement('${owner}',${s.id},'${lv.id}')" style="background:${lv.bg||lv.color};color:${lv.tc||lv.textColor};">${lv.label||lv.id}</button>`).join('');
+ const _sDoneKey=_sgibuStorageKey(owner)+'_'+_sgibuCurrentCategory;
  const _sDoneMap=DB.get('sgibuDone')[_sDoneKey]||{};
  const _sDone=!!_sDoneMap[s.id];
+ const numText=isCustom?escHtml(String(s.number||'')):`${s.number??''}번`;
+ const stuActions=isCustom?`<div style="display:flex;gap:8px;font-size:0.7rem;margin-top:2px;"><button type="button" onclick="openSgibuStudentModal(${s.id})" style="border:none;background:none;color:var(--text-secondary);cursor:pointer;font-family:inherit;padding:0;text-decoration:underline;">수정</button><button type="button" onclick="deleteSgibuStudent(${s.id})" style="border:none;background:none;color:#EF4444;cursor:pointer;font-family:inherit;padding:0;text-decoration:underline;">삭제</button></div>`:'';
  return `<div class="sgibu-row${_sDone?' sgibu-row-done':''}">
  <div class="sgibu-student-info">
  <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
- <span class="sgibu-num">${s.number??''}번</span>
- <input type="checkbox" class="sgibu-done-check" title="작성 완료" ${_sDone?'checked':''} onchange="toggleSgibuDone(${classId},${s.id},this.checked)">
+ <span class="sgibu-num">${numText}</span>
+ <input type="checkbox" class="sgibu-done-check" title="작성 완료" ${_sDone?'checked':''} onchange="toggleSgibuDone('${owner}',${s.id},this.checked)">
  </div>
  <span class="sgibu-name">${escHtml(s.name)}</span>
- <button class="sgibu-level-badge" id="levelBadge_${classId}_${s.id}" onclick="event.stopPropagation();toggleSgibuLevelPopup('${classId}',${s.id},this)" style="${_sLvStyle}">${_sLevel||'성취도'}</button>
- <div class="sgibu-level-popup" id="levelPopup_${classId}_${s.id}">${_sLvPopup}</div>
+ <button class="sgibu-level-badge" id="levelBadge_${owner}_${s.id}" onclick="event.stopPropagation();toggleSgibuLevelPopup('${owner}',${s.id},this)" style="${_sLvStyle}">${_sLevel||'성취도'}</button>
+ <div class="sgibu-level-popup" id="levelPopup_${owner}_${s.id}">${_sLvPopup}</div>
+ ${stuActions}
  </div>
  <div style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0;">
- <textarea class="sgibu-textarea" id="sgibu_${classId}_${s.id}" placeholder="내용을 입력하세요..." oninput="onSgibuInput(${classId},${s.id},this)">${escHtml(text)}</textarea>
+ <textarea class="sgibu-textarea" id="sgibu_${owner}_${s.id}" placeholder="내용을 입력하세요..." oninput="onSgibuInput('${owner}',${s.id},this)">${escHtml(text)}</textarea>
  <div style="display:flex;justify-content:flex-end;gap:10px;">
- <span class="sgibu-char-count ${charColor}" id="sgibuChar_${classId}_${s.id}">${charDisplay}</span>
- <span class="sgibu-byte-count ${byteColor}" id="sgibuByte_${classId}_${s.id}">${byteDisplay}</span>
+ <span class="sgibu-char-count ${charColor}" id="sgibuChar_${owner}_${s.id}">${charDisplay}</span>
+ <span class="sgibu-byte-count ${byteColor}" id="sgibuByte_${owner}_${s.id}">${byteDisplay}</span>
  </div>
- <div class="sgibu-ai-feedback" id="aiFeedback_${classId}_${s.id}"></div>
  </div>
  </div>`;
  }).join('')}
  </div>
  </div>`;
  setTimeout(()=>{c.querySelectorAll('.sgibu-textarea').forEach(ta=>{ta.style.height='auto';ta.style.height=ta.scrollHeight+'px';});},0);
+}
+/* ── 추가 항목의 학생(직접 입력) ── */
+let _sgibuEditStuId=null;
+function openSgibuStudentModal(stuId){
+ const cat=getSgibuCategories().find(c=>c.id===_sgibuCurrentCategory);
+ if(!cat||!_sgibuIsCustom(cat.id))return;
+ _sgibuEditStuId=stuId||null;
+ const st=stuId?(cat.students||[]).find(s=>s.id===stuId):null;
+ document.getElementById('sgibuStuNumber').value=st?st.number||'':'';
+ document.getElementById('sgibuStuName').value=st?st.name||'':'';
+ document.getElementById('sgibuStuLevel').value=st?getSgibuStudentLevel('c_'+cat.id,st.id):'';
+ document.getElementById('sgibuStuModalTitle').textContent=st?'학생 수정':'학생 추가';
+ openModal('sgibuStudentModal');
+ setTimeout(()=>{const el=document.getElementById('sgibuStuNumber');if(el)el.focus();},60);
+}
+function saveSgibuStudent(){
+ const number=document.getElementById('sgibuStuNumber').value.trim();
+ const name=document.getElementById('sgibuStuName').value.trim();
+ const level=document.getElementById('sgibuStuLevel').value;
+ if(!name){showToast(' 이름을 입력해주세요');return;}
+ const cats=getSgibuCategories();
+ const cat=cats.find(c=>c.id===_sgibuCurrentCategory);
+ if(!cat)return;
+ if(!Array.isArray(cat.students))cat.students=[];
+ let st=_sgibuEditStuId?cat.students.find(s=>s.id===_sgibuEditStuId):null;
+ if(st){st.number=number;st.name=name;}
+ else{st={id:Date.now(),number,name};cat.students.push(st);}
+ DB.set('sgibuCategories',cats);
+ const cid=_sgibuStorageKey('c_'+cat.id),sid=String(st.id);
+ const a=getSgibuAchievements();
+ if(!a[cid])a[cid]={};
+ if(level)a[cid][sid]=level;else delete a[cid][sid];
+ DB.set('sgibuAchievements',a);
+ _sgibuEditStuId=null;
+ closeModal('sgibuStudentModal');
+ renderSgibuSection(_sgibuCurrentClassId);
+ showToast(' 학생이 저장되었습니다');
+}
+function deleteSgibuStudent(stuId){
+ const cats=getSgibuCategories();
+ const cat=cats.find(c=>c.id===_sgibuCurrentCategory);
+ if(!cat)return;
+ const st=(cat.students||[]).find(s=>s.id===stuId);
+ if(!st)return;
+ if(!confirm(`${st.name} 학생을 이 항목에서 삭제할까요?\n입력한 내용도 더 이상 표시되지 않습니다.`))return;
+ cat.students=cat.students.filter(s=>s.id!==stuId);
+ DB.set('sgibuCategories',cats);
+ renderSgibuSection(_sgibuCurrentClassId);
+ showToast(' 학생이 삭제되었습니다');
 }
 /* ══════════════════════════════
  생기부 AI 검토 기능
@@ -9917,33 +10002,34 @@ async function callOpenAiReview(apiKey,model,systemPrompt,studentText,studentNam
 }
 async function exportSgibuToExcel(classId){
  if(!(await _loadLib('ExcelJS'))){showToast('⚠ 엑셀 도구를 불러오지 못했어요. 인터넷 연결을 확인해주세요');return;}
- const cls=DB.get('classes').find(c=>c.id===Number(classId));
- if(!cls){showToast(' 학급 정보를 찾을 수 없어요');return;}
+ const cls=classId?DB.get('classes').find(c=>c.id===Number(classId)):null;
  const records=DB.get('sgibuRecords')||{};
- const classRecords=records[_sgibuStorageKey(classId)]||{};
- const sorted=[...cls.students].sort((a,b)=>(a.number??9999)-(b.number??9999));
  const getVal=(sr,cat)=>{if(!sr)return'';if(typeof sr==='string')return cat==='subject'?sr:'';return sr[cat]||'';};
  const getByteLen=(str)=>{let b=0;for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);if(c<=0x7F)b+=1;else if(c<=0x7FF)b+=2;else b+=3;}return b;};
- const CATEGORIES=getSgibuCategories();
+ /* 기본 항목은 선택한 학급이 있을 때만, 추가 항목은 항상(직접 적은 학생 명단으로) 내보낸다 */
+ const CATEGORIES=getSgibuCategories().filter(cat=>_sgibuIsCustom(cat.id)?(cat.students||[]).length>0:!!cls);
+ if(!CATEGORIES.length){showToast(' 내보낼 항목이 없어요. 학급을 선택하거나 학생을 추가해주세요');return;}
  const thinBorder={style:'thin',color:{argb:'FFCCCCCC'}};
  const cellBorder={top:thinBorder,bottom:thinBorder,left:thinBorder,right:thinBorder};
  const workbook=new ExcelJS.Workbook();
+ const usedNames=new Set();
  for(const cat of CATEGORIES){
- const ws=workbook.addWorksheet(cat.label);
- ws.columns=[
- {key:'grade',width:7},
- {key:'classNum',width:6},
- {key:'number',width:7},
- {key:'name',width:10},
- {key:'level',width:8},
- {key:'content',width:64},
- {key:'charCount',width:9},
- {key:'byteCount',width:10},
- ];
- const headerRow=ws.addRow(['학년','반','번호','이름','성취도',cat.label,'글자수','바이트']);
+ const isCustom=_sgibuIsCustom(cat.id);
+ const owner=isCustom?'c_'+cat.id:classId;
+ const classRecords=records[_sgibuStorageKey(owner)]||{};
+ const list=isCustom?[...(cat.students||[])].sort(_sgibuNatCmp):[...cls.students].sort((a,b)=>(a.number??9999)-(b.number??9999));
+ let sheetName=String(cat.label).replace(/[\\\/?*\[\]:]/g,'').slice(0,28)||'항목';
+ let nm=sheetName,n=2;while(usedNames.has(nm)){nm=sheetName+n;n++;}
+ usedNames.add(nm);
+ const ws=workbook.addWorksheet(nm);
+ const headers=isCustom?['학번','이름','성취도',cat.label,'글자수','바이트']:['학년','반','번호','이름','성취도',cat.label,'글자수','바이트'];
+ const widths=isCustom?[10,10,8,64,9,10]:[7,6,7,10,8,64,9,10];
+ const contentCol=isCustom?4:6;
+ ws.columns=widths.map(w=>({width:w}));
+ const headerRow=ws.addRow(headers);
  headerRow.height=26;
  headerRow.eachCell(cell=>{
-cell.font={bold:true,size:11,name:'함초롬바탕',charset:129};
+ cell.font={bold:true,size:11,name:'함초롬바탕',charset:129};
  cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFC7D2FE'}};
  cell.alignment={horizontal:'center',vertical:'middle',wrapText:true};
  cell.border={
@@ -9953,28 +10039,21 @@ cell.font={bold:true,size:11,name:'함초롬바탕',charset:129};
  right:{style:'thin',color:{argb:'FF4F46E5'}}
  };
  });
- sorted.forEach((s,idx)=>{
+ list.forEach((s,idx)=>{
  const sr=classRecords[s.id]||classRecords[String(s.id)];
  const text=getVal(sr,cat.id);
- const isAlt=idx%2===1;
- const fillColor=isAlt?'FFF0F4FF':'FFFFFFFF';
- const dataRow=ws.addRow({
- grade:cls.grade,
- classNum:cls.classNum,
- number:s.number??'',
- name:s.name,
- level:getSgibuStudentLevel(classId,s.id),
- content:text,
- charCount:text.length,
- byteCount:getByteLen(text)
- });
+ const fillColor=idx%2===1?'FFF0F4FF':'FFFFFFFF';
+ const level=getSgibuStudentLevel(owner,s.id);
+ const dataRow=ws.addRow(isCustom
+ ?[s.number??'',s.name,level,text,text.length,getByteLen(text)]
+ :[cls.grade,cls.classNum,s.number??'',s.name,level,text,text.length,getByteLen(text)]);
  const lineCount=text?text.split('\n').reduce((acc,line)=>acc+Math.max(1,Math.ceil(line.length/56)),0):1;
  dataRow.height=Math.max(20,lineCount*16+10);
  dataRow.eachCell({includeEmpty:true},(cell,colNum)=>{
-cell.font={size:10,name:'함초롬바탕',charset:129};
+ cell.font={size:10,name:'함초롬바탕',charset:129};
  cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:fillColor}};
  cell.border=cellBorder;
- if(colNum===6){
+ if(colNum===contentCol){
  cell.alignment={horizontal:'left',vertical:'top',wrapText:true};
  }else{
  cell.alignment={horizontal:'center',vertical:'middle'};
@@ -9987,7 +10066,7 @@ cell.font={size:10,name:'함초롬바탕',charset:129};
  const url=URL.createObjectURL(blob);
  const a=document.createElement('a');
  a.href=url;
- a.download=`생활기록부_${cls.grade}학년${cls.classNum}반.xlsx`;
+ a.download=cls?`생활기록부_${cls.grade}학년${cls.classNum}반.xlsx`:'생활기록부_추가항목.xlsx';
  a.click();
  URL.revokeObjectURL(url);
  showToast(` Excel 파일 내보내기 완료! (시트 ${CATEGORIES.length}개)`);
@@ -10058,7 +10137,7 @@ async function handleSgibuExcelFile(event,classId){
  });
  DB.set('sgibuRecords',records);
  if(window._syncSettings)window._syncSettings();
- if(_sgibuCurrentClassId)renderSgibuSection(_sgibuCurrentClassId);
+ renderSgibuSection(_sgibuCurrentClassId);
  let msg=`✅ "${cat.label}" 항목 — ${changes.length}명의 학생 데이터가 교체되었습니다.`;
  if(notFoundRows>0)msg+=`\n\n⚠️ ${notFoundRows}개 행은 이 학급 명단과 일치하는 학생을 찾지 못해 건너뛰었어요.`;
  alert(msg);
@@ -10129,7 +10208,7 @@ function onSgibuInput(classId,studentId,el){
  const byteLen=getSgibuByteLength(text);
  const charEl=document.getElementById(`sgibuChar_${classId}_${studentId}`);
  const byteEl=document.getElementById(`sgibuByte_${classId}_${studentId}`);
- const {maxChar:_mxC,maxByte:_mxB}=getSgibuClassLimit(_sgibuCurrentClassId||classId,_sgibuCurrentCategory);
+ const {maxChar:_mxC,maxByte:_mxB}=getSgibuClassLimit(String(classId).startsWith('c_')?classId:(_sgibuCurrentClassId||classId),_sgibuCurrentCategory);
  if(charEl){let d=`${charLen}자`,col='';if(_mxC>0){const r=_mxC-charLen;if(r<0){col='sgibu-limit-over';d=`${charLen}/${_mxC}자`;}else if(r<=Math.max(Math.floor(_mxC*0.1),10)){col='sgibu-limit-warn';d=`${charLen}/${_mxC}자`;}else{d=`${charLen}/${_mxC}자`;}}else{if(charLen>500)col='sgibu-limit-over';else if(charLen>400)col='sgibu-limit-warn';}charEl.textContent=d;charEl.className='sgibu-char-count '+col;}
  if(byteEl){let d=`${byteLen}B`,col='';if(_mxB>0){const r=_mxB-byteLen;if(r<0){col='sgibu-limit-over';d=`${byteLen}/${_mxB}B`;}else if(r<=Math.max(Math.floor(_mxB*0.1),20)){col='sgibu-limit-warn';d=`${byteLen}/${_mxB}B`;}else{d=`${byteLen}/${_mxB}B`;}}else{if(byteLen>1000)col='sgibu-limit-over';else if(byteLen>800)col='sgibu-limit-warn';}byteEl.textContent=d;byteEl.className='sgibu-byte-count '+col;}
  clearTimeout(_sgibuSaveTimer);
