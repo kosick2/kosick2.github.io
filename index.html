@@ -10069,31 +10069,28 @@ async function exportSgibuToExcel(classId){
  const cls=classId?DB.get('classes').find(c=>c.id===Number(classId)):null;
  const records=DB.get('sgibuRecords')||{};
  const getVal=(sr,cat)=>{if(!sr)return'';if(typeof sr==='string')return cat==='subject'?sr:'';return sr[cat]||'';};
- /* 기본 항목은 선택한 학급이 있을 때만, 추가 항목은 항상(직접 적은 학생 명단으로) 내보낸다 */
- const CATEGORIES=getSgibuCategories().filter(cat=>_sgibuIsCustom(cat.id)?(cat.students||[]).length>0:!!cls);
- if(!CATEGORIES.length){showToast(' 내보낼 항목이 없어요. 학급을 선택하거나 학생을 추가해주세요');return;}
- const workbook=new ExcelJS.Workbook();
- const usedNames=new Set();
- for(const cat of CATEGORIES){
+ /* 지금 보고 있는 항목 하나만 내보낸다. 기본 항목은 선택한 학급이 있어야 하고, 추가 항목은 직접 적은 학생 명단으로 내보낸다 */
+ const cat=getSgibuCategories().find(c=>c.id===_sgibuCurrentCategory);
+ if(!cat){showToast(' 내보낼 항목을 찾을 수 없어요');return;}
  const isCustom=_sgibuIsCustom(cat.id);
+ if(isCustom?!(cat.students||[]).length:!cls){showToast(isCustom?' 학생이 없어요. 먼저 학생을 추가해주세요':' 학급을 먼저 선택해주세요');return;}
+ const workbook=new ExcelJS.Workbook();
  const owner=isCustom?'c_'+cat.id:classId;
  const classRecords=records[_sgibuStorageKey(owner)]||{};
  const list=isCustom?[...(cat.students||[])].sort(_sgibuNatCmp):[...cls.students].sort((a,b)=>(a.number??9999)-(b.number??9999));
- const sheetName0=String(cat.label).replace(/[\\\/?*\[\]:]/g,'').slice(0,28)||'항목';
- let nm=sheetName0,k=2;while(usedNames.has(nm)){nm=sheetName0+k;k++;}
- usedNames.add(nm);
+ const sheetName=String(cat.label).replace(/[\\\/?*\[\]:]/g,'').slice(0,28)||'항목';
  const title=isCustom?cat.label:`${cls.grade}학년 ${cls.classNum}반 ${cat.label}`;
- _sgibuAddByteSheet(workbook,nm,title,list,s=>getSgibuStudentLevel(owner,s.id),s=>getVal(classRecords[s.id]||classRecords[String(s.id)],cat.id));
- }
+ _sgibuAddByteSheet(workbook,sheetName,title,list,s=>getSgibuStudentLevel(owner,s.id),s=>getVal(classRecords[s.id]||classRecords[String(s.id)],cat.id));
  const buffer=await workbook.xlsx.writeBuffer();
  const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
  const url=URL.createObjectURL(blob);
  const a=document.createElement('a');
  a.href=url;
- a.download=cls?`생활기록부_${cls.grade}학년${cls.classNum}반.xlsx`:'생활기록부_추가항목.xlsx';
+ const fnLabel=String(cat.label).replace(/[\s\\\/:*?"<>|]/g,'')||'항목';
+ a.download=isCustom?`생활기록부_${fnLabel}.xlsx`:`생활기록부_${fnLabel}(${cls.grade}-${cls.classNum}).xlsx`;
  a.click();
  URL.revokeObjectURL(url);
- showToast(` Excel 파일 내보내기 완료! (시트 ${CATEGORIES.length}개)`);
+ showToast(` Excel 파일 내보내기 완료! (${cat.label})`);
 }
 function importSgibuFromExcel(classId){
  const inp=document.getElementById('sgibuImportInput');
@@ -10126,13 +10123,17 @@ async function handleSgibuExcelFile(event,classId){
  const changes=[];
  let notFoundRows=0;
  const mismatchedClasses=new Set();
+ /* 새 양식(바이트 계산기: 1행 제목 "n학년 n반 항목", 2행 머리글 연번·학번·이름·성취도·활동내용·Byte)과 예전 양식(학년·반·번호·이름·성취도·내용)을 모두 읽는다 */
+ const isByteFmt=String(ws.getRow(2).getCell(1).value??'').trim()==='연번';
+ const tm=isByteFmt?String(ws.getRow(1).getCell(1).value??'').match(/(\d+)학년\s*(\d+)반/):null;
+ const fileGrade=tm?tm[1]:'',fileClassNum=tm?tm[2]:'';
  ws.eachRow((row,rowNum)=>{
- if(rowNum===1)return;
- const rowGrade=String(row.getCell(1).value??'').trim();
- const rowClassNum=String(row.getCell(2).value??'').trim();
- const number=row.getCell(3).value;
- const name=String(row.getCell(4).value??'').trim();
- const content=row.getCell(6).value;
+ if(rowNum===1||(isByteFmt&&rowNum===2))return;
+ const rowGrade=isByteFmt?fileGrade:String(row.getCell(1).value??'').trim();
+ const rowClassNum=isByteFmt?fileClassNum:String(row.getCell(2).value??'').trim();
+ const number=isByteFmt?row.getCell(2).value:row.getCell(3).value;
+ const name=String(row.getCell(isByteFmt?3:4).value??'').trim();
+ const content=row.getCell(isByteFmt?5:6).value;
  if(number===null||number===undefined||content===null||content===undefined)return;
  if(rowGrade&&rowClassNum&&(rowGrade!==String(cls.grade)||rowClassNum!==String(cls.classNum))){
  mismatchedClasses.add(`${rowGrade}학년 ${rowClassNum}반`);
