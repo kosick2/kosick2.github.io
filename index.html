@@ -4121,13 +4121,18 @@ async function runAnkExport(){
  head.height=20;
  const students=[...(cls.students||[])].sort((a,b)=>(a.number??9999)-(b.number??9999));
  students.forEach(st=>{
+ /* 같은 학생의 기록이 여러 개면 학번·이름 칸은 세로로 하나로 합치고, 내용 칸만 기록마다 나눈다 */
+ let firstRow=0,lastRow=0;
  _ankEntriesOfStudent(cls,st).forEach(e=>{
  const text=String(e.content||'');
  const r=ws.addRow([_ankStudentCode(cls,st),st.name||'',text]);
- r.eachCell((c,i)=>{c.font={name:'맑은 고딕',size:10};c.border=border;c.alignment=i===3?{vertical:'top',wrapText:true}:{horizontal:'center',vertical:'top'};});
+ r.eachCell((c,i)=>{c.font={name:'맑은 고딕',size:10};c.border=border;c.alignment=i===3?{vertical:'top',wrapText:true}:{horizontal:'center',vertical:'center'};});
  r.height=_sgibuByteRowHeight(text,W[2]);
+ if(!firstRow)firstRow=r.number;
+ lastRow=r.number;
  total++;
  });
+ if(lastRow>firstRow){ws.mergeCells(`A${firstRow}:A${lastRow}`);ws.mergeCells(`B${firstRow}:B${lastRow}`);}
  });
  ws.views=[{state:'frozen',ySplit:1}];
  });
