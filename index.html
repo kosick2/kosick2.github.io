@@ -9867,7 +9867,7 @@ function _sgibuMigrateYearly(){
  /* 작성 완료 표시: 연도 칸이 아직 없을 때만(학기별 완료 표시는 둘 중 하나라도 완료면 완료) */
  const done=DB.get('sgibuDone');let doneChanged=false;
  if(done&&typeof done==='object'&&!Array.isArray(done)){
- const DLEG=/^(.*)_(\d{4})_([12])_(autonomous|club|behavior|custom_sgibu_\d+)$/;
+ const DLEG=/^(.*)_(\d{4})_([12])_(autonomous|club|career|behavior|custom_sgibu_\d+)$/;
  const dCand={};
  Object.keys(done).forEach(k=>{
  const m=k.match(DLEG);if(!m||!done[k]||typeof done[k]!=='object')return;
@@ -9936,13 +9936,21 @@ const SGIBU_DEFAULT_CATEGORIES=[
  {id:'subject',label:'과목별세부능력및특기사항',maxChar:0,maxByte:0},
  {id:'autonomous',label:'자율자치활동',maxChar:0,maxByte:0},
  {id:'club',label:'동아리활동',maxChar:0,maxByte:0},
+ {id:'career',label:'진로활동',maxChar:0,maxByte:0},
  {id:'behavior',label:'행동특성및종합의견',maxChar:0,maxByte:0},
 ];
-const SGIBU_FIXED_IDS=['subject','autonomous','club','behavior'];
+const SGIBU_FIXED_IDS=['subject','autonomous','club','career','behavior'];
 function getSgibuCategories(){
  const saved=DB.get('sgibuCategories');
  if(!saved||!saved.length){DB.set('sgibuCategories',[...SGIBU_DEFAULT_CATEGORIES]);return[...SGIBU_DEFAULT_CATEGORIES];}
  let changed=false;
+ /* 기본 항목이 나중에 늘어난 경우(예: 진로활동) 저장돼 있던 목록에도 제 순서에 끼워 넣는다 */
+ SGIBU_DEFAULT_CATEGORIES.forEach((d,i)=>{
+ if(saved.some(c=>c.id===d.id))return;
+ let at=0;
+ for(let j=i-1;j>=0;j--){const p=saved.findIndex(c=>c.id===SGIBU_DEFAULT_CATEGORIES[j].id);if(p!==-1){at=p+1;break;}}
+ saved.splice(at,0,{...d});changed=true;
+ });
  saved.forEach(c=>{if(c.maxChar===undefined){c.maxChar=0;changed=true;}if(c.maxByte===undefined){c.maxByte=0;changed=true;}});
  if(changed)DB.set('sgibuCategories',saved);
  return saved;
