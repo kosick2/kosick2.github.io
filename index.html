@@ -942,10 +942,11 @@ textarea{resize:vertical;min-height:80px;}
 .sgibu-name{font-weight:700;font-size:0.95rem;}
 .sgibu-textarea{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:14px;font-size:0.88rem;width:100%;outline:none;resize:none;min-height:70px;overflow:hidden;font-family:inherit;line-height:1.65;transition:border-color 0.2s;}
 .sgibu-textarea:focus{border-color:var(--primary-light);}
+/* 마우스를 쓰는 컴퓨터에서만 Ctrl+휠로 정한 크기를 더한다. 폰·태블릿은 항상 기본 크기 */
+@media (hover:hover) and (pointer:fine){.sgibu-textarea{font-size:calc(0.88rem + var(--sgz,0pt));}}
 .sgibu-counter{display:flex;flex-direction:column;gap:4px;padding-top:8px;align-items:flex-end;}
-.sgibu-char-count{font-size:0.82rem;font-weight:700;color:var(--text);}
-.sgibu-byte-count{font-size:0.72rem;color:var(--text-secondary);}
-.sgibu-limit-warn{color:#FBBF24;}
+.sgibu-byte-count{font-size:0.82rem;font-weight:700;color:var(--text);}
+.sgibu-char-count{font-size:0.72rem;color:var(--text-secondary);}
 .sgibu-limit-over{color:#EF4444;}
 .sgibu-done-check{width:15px;height:15px;flex-shrink:0;accent-color:var(--primary);cursor:pointer;}
 .sgibu-row-done{background:rgba(31,107,91,0.05);}
@@ -1691,12 +1692,12 @@ body.has-fav-bar .main{padding-bottom:100px;}
 <div class="modal-overlay" id="addSgibuCategoryModal">
  <div class="modal" style="max-width:420px;">
  <div class="modal-title"><span style="display:inline-flex;align-items:center;gap:8px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg><span>생기부 항목 추가</span></span></div>
- <div class="form-group"><label class="form-label">항목 이름 *</label><input type="text" id="newSgibuCatLabel" spellcheck="false" placeholder="예: 진로활동" onkeydown="if(event.key==='Enter')document.getElementById('newSgibuCatMaxChar').focus()"></div>
+ <div class="form-group"><label class="form-label">항목 이름 *</label><input type="text" id="newSgibuCatLabel" spellcheck="false" placeholder="예: 진로활동" onkeydown="if(event.key==='Enter')document.getElementById('newSgibuCatMaxByte').focus()"></div>
  <div class="form-row">
- <div class="form-group"><label class="form-label">최대 글자 수 <span style="font-size:0.75rem;color:var(--text-secondary);">(0=제한없음)</span></label><input type="number" id="newSgibuCatMaxChar" min="0" placeholder="예: 500"></div>
  <div class="form-group"><label class="form-label">최대 바이트 <span style="font-size:0.75rem;color:var(--text-secondary);">(0=제한없음)</span></label><input type="number" id="newSgibuCatMaxByte" min="0" placeholder="예: 1500"></div>
+ <div class="form-group"><label class="form-label">최대 글자 수 <span style="font-size:0.75rem;color:var(--text-secondary);">(0=제한없음)</span></label><input type="number" id="newSgibuCatMaxChar" min="0" placeholder="예: 500"></div>
  </div>
- <p style="font-size:0.78rem;color:var(--text-secondary);margin-top:-4px;">0 입력 시 제한 없이 기존 경고 기준(500자/1000바이트)이 적용됩니다.</p>
+ <p style="font-size:0.78rem;color:var(--text-secondary);margin-top:-4px;">모든 학급에 똑같이 적용돼요. 최대 바이트를 넘으면 바이트 숫자가 빨간색으로 표시됩니다. (0=제한없음)</p>
  <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('addSgibuCategoryModal')">취소</button><button class="btn btn-primary" onclick="saveNewSgibuCategory()">추가</button></div>
  </div>
 </div>
@@ -1719,10 +1720,10 @@ body.has-fav-bar .main{padding-bottom:100px;}
  <input type="hidden" id="editSgibuCatId">
  <div class="form-group"><label class="form-label">항목 이름 *</label><input type="text" id="editSgibuCatLabel" spellcheck="false"></div>
  <div class="form-row">
- <div class="form-group"><label class="form-label">최대 글자 수 <span style="font-size:0.75rem;color:var(--text-secondary);">(0=제한없음)</span></label><input type="number" id="editSgibuCatMaxChar" min="0"></div>
  <div class="form-group"><label class="form-label">최대 바이트 <span style="font-size:0.75rem;color:var(--text-secondary);">(0=제한없음)</span></label><input type="number" id="editSgibuCatMaxByte" min="0"></div>
+ <div class="form-group"><label class="form-label">최대 글자 수 <span style="font-size:0.75rem;color:var(--text-secondary);">(0=제한없음)</span></label><input type="number" id="editSgibuCatMaxChar" min="0"></div>
  </div>
- <p style="font-size:0.78rem;color:var(--text-secondary);margin-top:-4px;">0 입력 시 제한 없이 기존 경고 기준(500자/1000바이트)이 적용됩니다.</p>
+ <p style="font-size:0.78rem;color:var(--text-secondary);margin-top:-4px;">모든 학급에 똑같이 적용돼요. 최대 바이트를 넘으면 바이트 숫자가 빨간색으로 표시됩니다. (0=제한없음)</p>
  <div class="modal-footer"><button id="editSgibuCatDelBtn" class="btn btn-danger" style="display:none;margin-right:auto;" onclick="deleteSgibuCategoryFromModal()">항목 삭제</button><button class="btn btn-secondary" onclick="closeModal('editSgibuCategoryModal')">취소</button><button class="btn btn-primary" onclick="saveEditSgibuCategory()">저장</button></div>
  </div>
 </div>
@@ -9913,7 +9914,37 @@ function _sgibuSemesterSelectHtml(){
  </div>`;
 }
 
+/* 생활기록부: Ctrl+휠로 작성 칸의 글자 크기만 조절(한 칸에 1pt). 칸 높이는 글에 맞춰 늘어난다.
+ 기기마다 화면이 달라서 동기화하지 않고 이 컴퓨터에만 기억한다 */
+const _SGZ_MIN=-2,_SGZ_MAX=14;
+let _sgzAcc=0;
+function _sgzStep(){return Math.max(_SGZ_MIN,Math.min(_SGZ_MAX,Number(localStorage.getItem('_sgibuFontStep'))||0));}
+function _sgzApply(){
+ const sec=document.getElementById('sgibuSection');if(!sec)return;
+ sec.style.setProperty('--sgz',_sgzStep()+'pt');
+ sec.querySelectorAll('.sgibu-textarea').forEach(ta=>{ta.style.height='auto';ta.style.height=ta.scrollHeight+'px';});
+}
+document.addEventListener('wheel',e=>{
+ if(!e.ctrlKey)return;
+ const sec=document.getElementById('sgibuSection');
+ if(!sec||!sec.offsetParent||document.querySelector('.modal-overlay.active'))return;
+ e.preventDefault();/* 브라우저 전체 확대 대신 생활기록부만 */
+ const dy=e.deltaMode===1?e.deltaY*40:e.deltaY;
+ if(Math.sign(dy)!==Math.sign(_sgzAcc))_sgzAcc=0;
+ _sgzAcc+=dy;
+ if(Math.abs(_sgzAcc)<30)return;/* 터치패드는 잘게 들어와서 모아서 센다 */
+ const next=Math.max(_SGZ_MIN,Math.min(_SGZ_MAX,_sgzStep()+(_sgzAcc<0?1:-1)));
+ _sgzAcc=0;
+ if(next===_sgzStep())return;
+ /* 마우스가 올라가 있는 학생 칸이 화면에서 튀지 않게 위치를 맞춘다 */
+ const anchor=document.elementFromPoint(e.clientX,e.clientY)?.closest('.sgibu-row');
+ const before=anchor?anchor.getBoundingClientRect().top:0;
+ localStorage.setItem('_sgibuFontStep',String(next));
+ _sgzApply();
+ if(anchor)window.scrollBy({top:anchor.getBoundingClientRect().top-before,behavior:'instant'});
+},{passive:false});
 function initSgibuSection(){
+ _sgzApply();
  _sgibuInitSemester();
  const semArea=document.getElementById('sgibuSemesterSelectArea');
  if(semArea)semArea.innerHTML=_sgibuSemesterSelectHtml();
@@ -9962,9 +9993,8 @@ function saveNewSgibuCategory(){
  const maxByte=Number(document.getElementById('newSgibuCatMaxByte').value)||0;
  const cats=getSgibuCategories();
  const newId='custom_sgibu_'+Date.now();
- cats.push({id:newId,label,students:[]});
+ cats.push({id:newId,label,students:[],maxChar,maxByte,limitSet:true});
  DB.set('sgibuCategories',cats);
- if(maxChar>0||maxByte>0)setSgibuClassLimit('c_'+newId,newId,maxChar,maxByte);
  _sgibuNewCatClassId=null;
  _sgibuCurrentCategory=newId;
  closeModal('addSgibuCategoryModal');
@@ -9979,12 +10009,9 @@ function saveEditSgibuCategory(){
  const maxByte=Number(document.getElementById('editSgibuCatMaxByte').value)||0;
  const cats=getSgibuCategories();
  const idx=cats.findIndex(c=>c.id===id);if(idx===-1)return;
- cats[idx]={...cats[idx],label};
+ cats[idx]={...cats[idx],label,maxChar,maxByte,limitSet:true};
  DB.set('sgibuCategories',cats);
- if(_sgibuCatSettingsClassId){
- setSgibuClassLimit(_sgibuCatSettingsClassId,id,maxChar,maxByte);
  _sgibuCatSettingsClassId=null;
- }
  closeModal('editSgibuCategoryModal');
  renderSgibuSection(_sgibuCurrentClassId);
  showToast(' 수정되었습니다');
@@ -9999,17 +10026,23 @@ function deleteSgibuCategory(catId){
  showToast(' 항목이 삭제되었습니다');
 }
 function getSgibuClassLimit(classId,catId){
+ const cat=(DB.get('sgibuCategories')||[]).find(c=>c.id===catId);
+ if(cat&&cat.limitSet)return{maxChar:cat.maxChar||0,maxByte:cat.maxByte||0};
  const limits=DB.get('sgibuClassLimits');
- const cid=_sgibuStorageKey(classId,catId);
- if(!limits[cid])return{maxChar:0,maxByte:0};
- return limits[cid][String(catId)]||{maxChar:0,maxByte:0};
+ const has=v=>v&&(v.maxChar>0||v.maxByte>0);
+ const own=classId?(limits[_sgibuStorageKey(classId,catId)]||{})[String(catId)]:null;
+ if(has(own))return own;
+ const other=Object.keys(limits).filter(k=>k.includes('_'+_sgibuYear)).map(k=>(limits[k]||{})[String(catId)]).find(has);
+ return other||{maxChar:0,maxByte:0};
 }
-function setSgibuClassLimit(classId,catId,maxChar,maxByte){
- const limits=DB.get('sgibuClassLimits');
- const cid=_sgibuStorageKey(classId,catId);
- if(!limits[cid])limits[cid]={};
- limits[cid][String(catId)]={maxChar:Number(maxChar)||0,maxByte:Number(maxByte)||0};
- DB.set('sgibuClassLimits',limits);
+/* 최대 바이트를 넘을 때만 over=true (가까워질 때의 노란색은 없음) */
+function _sgibuCountInfo(text,{maxChar,maxByte}){
+ const charLen=text.length,byteLen=getSgibuByteLength(text);
+ return{
+ byteText:maxByte>0?`${byteLen}/${maxByte} 바이트`:`${byteLen} 바이트`,
+ charText:maxChar>0?`${charLen}/${maxChar}자`:`${charLen}자`,
+ over:maxByte>0&&byteLen>maxByte
+ };
 }
 let _sgibuCatSettingsClassId=null;
 let _sgibuNewCatClassId=null;
@@ -10082,7 +10115,8 @@ function renderSgibuSection(classId){
  if(_catLim.maxByte>0)limitParts.push(_catLim.maxByte+'B');
  const limitInfo=limitParts.length?`<span style="font-size:0.65rem;margin-left:3px;opacity:0.85;">(${limitParts.join('/')})</span>`:'';
  return `<button onclick="switchSgibuCategory('${cat.id}',${curCid||'null'})" style="padding:7px 12px;border:1px solid var(--border);border-radius:8px;background:${isActive?'var(--primary)':'var(--surface2)'};color:${isActive?'white':'var(--text-secondary)'};cursor:pointer;font-size:0.8rem;font-family:inherit;transition:all 0.2s;white-space:nowrap;display:inline-flex;align-items:center;gap:2px;flex-shrink:0;">${escHtml(cat.label)}${limitInfo}</button>`;
- }).join('')+`<button onclick="openSgibuAddCategoryTop()" style="padding:7px 10px;border:2px dashed var(--border);border-radius:8px;background:transparent;color:var(--text-secondary);cursor:pointer;font-size:0.8rem;font-family:inherit;white-space:nowrap;flex-shrink:0;" title="국제교류, 또래 멘토링처럼 자율자치활동에 덧붙일 항목을 따로 만들 수 있어요">+ 항목 추가</button>`;
+ }).join('')+`<button onclick="openSgibuAddCategoryTop()" style="padding:7px 10px;border:2px dashed var(--border);border-radius:8px;background:transparent;color:var(--text-secondary);cursor:pointer;font-size:0.8rem;font-family:inherit;white-space:nowrap;flex-shrink:0;" title="국제교류, 또래 멘토링처럼 자율자치활동에 덧붙일 항목을 따로 만들 수 있어요">+ 항목 추가</button>`
+ +`<button onclick="openSgibuCatSettings('${_sgibuIsCustom(currentCat.id)?'c_'+currentCat.id:(curCid||'')}','${currentCat.id}')" style="margin-left:auto;display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:8px;border:1px solid rgba(129,140,248,0.5);background:rgba(79,70,229,0.12);color:var(--primary-light);cursor:pointer;font-size:0.8rem;font-weight:600;font-family:inherit;white-space:nowrap;flex-shrink:0;" title="${escHtml(currentCat.label)} 설정 (최대 바이트)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>설정</button>`;
  }
  const classBar=document.getElementById('sgibuClassBar'),stuBar=document.getElementById('sgibuStudentBar');
  if(classBar)classBar.style.display=isCustom?'none':'flex';
@@ -10103,14 +10137,12 @@ function renderSgibuSection(classId){
  const classRecords=records[_sgibuStorageKey(owner)]||{};
  const catLabel=currentCat.label||'';
  const {maxChar,maxByte}=getSgibuClassLimit(owner,_sgibuCurrentCategory);
- const limitHint=(maxChar>0||maxByte>0)?` <span style="font-size:0.78rem;color:var(--text-secondary);font-weight:400;">(목표: ${maxChar>0?maxChar+'자':''}${maxChar>0&&maxByte>0?' / ':''}${maxByte>0?maxByte+' 바이트':''})</span>`:'';
  const titleText=isCustom?`${escHtml(catLabel)} — 참여 학생 ${list.length}명`:`${cls.grade}학년 ${cls.classNum}반 — ${escHtml(catLabel)}`;
  c.innerHTML=`<div class="card" style="padding:0;overflow:hidden;">
  <div style="padding:12px 16px;background:var(--surface2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
- <span style="font-weight:700;font-size:0.95rem;">${titleText}${limitHint} <span style="font-size:0.78rem;color:var(--text-secondary);font-weight:400;">· ${_sgibuIsYearly(currentCat.id)?_sgibuYear+'년 (연 1회)':_sgibuYear+'년 '+_sgibuSemester+'학기'}</span></span>
+ <span style="font-weight:700;font-size:0.95rem;">${titleText} <span style="font-size:0.78rem;color:var(--text-secondary);font-weight:400;">· ${_sgibuYear}년${_sgibuIsYearly(currentCat.id)?'':' '+_sgibuSemester+'학기'}${maxByte>0?` (최대 ${maxByte}바이트)`:''}</span></span>
  <div style="display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;align-items:center;">
  <button onclick="openSgibuHistory()" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text-secondary);cursor:pointer;font-family:inherit;">이전 내용${_sgibuHistoryList().length?' ('+_sgibuHistoryList().length+')':''}</button>
- <button onclick="openSgibuCatSettings('${owner}','${_sgibuCurrentCategory}')" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid rgba(129,140,248,0.5);background:rgba(79,70,229,0.12);color:var(--primary-light);cursor:pointer;font-family:inherit;">항목 설정</button>
  <button onclick="exportSgibuToExcel(${curCid||'null'})" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid rgba(52,211,153,0.5);background:rgba(16,185,129,0.15);color:#10B981;cursor:pointer;font-family:inherit;"> Excel 내보내기</button>
  ${isCustom?'':`<button onclick="importSgibuFromExcel(${curCid})" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid rgba(96,165,250,0.5);background:rgba(59,130,246,0.15);color:#60A5FA;cursor:pointer;font-family:inherit;"> Excel 가져오기</button>
  <input type="file" id="sgibuImportInput" accept=".xlsx,.xls" style="display:none" onchange="handleSgibuExcelFile(event,${curCid})">`}
@@ -10123,13 +10155,7 @@ function renderSgibuSection(classId){
  let text='';
  if(typeof sr==='string'){text=_sgibuCurrentCategory==='subject'?sr:'';}
  else if(sr&&typeof sr==='object'){text=sr[_sgibuCurrentCategory]||'';}
- const charLen=text.length;
- const byteLen=getSgibuByteLength(text);
- let charColor='',byteColor='',charDisplay=`${charLen}자`,byteDisplay=`${byteLen} 바이트`;
- if(maxChar>0){const diff=maxChar-charLen;if(diff<0){charColor='sgibu-limit-over';charDisplay=`${charLen}/${maxChar}자`;}else if(diff<=Math.max(Math.floor(maxChar*0.1),10)){charColor='sgibu-limit-warn';charDisplay=`${charLen}/${maxChar}자`;}else{charDisplay=`${charLen}/${maxChar}자`;}}
- else{if(charLen>500)charColor='sgibu-limit-over';else if(charLen>400)charColor='sgibu-limit-warn';}
- if(maxByte>0){const diff=maxByte-byteLen;if(diff<0){byteColor='sgibu-limit-over';byteDisplay=`${byteLen}/${maxByte}B`;}else if(diff<=Math.max(Math.floor(maxByte*0.1),20)){byteColor='sgibu-limit-warn';byteDisplay=`${byteLen}/${maxByte}B`;}else{byteDisplay=`${byteLen}/${maxByte}B`;}}
- else{if(byteLen>1000)byteColor='sgibu-limit-over';else if(byteLen>800)byteColor='sgibu-limit-warn';}
+ const cnt=_sgibuCountInfo(text,{maxChar,maxByte});
  const _sLevel=getSgibuStudentLevel(owner,s.id);
  const _sLv=SGIBU_LEVELS.find(l=>l.id===_sLevel);
  const _sLvStyle=_sLv?`background:${_sLv.color};color:${_sLv.textColor};border-color:transparent;`:`background:var(--surface2);color:var(--text-secondary);border:1px dashed var(--border);`;
@@ -10152,9 +10178,9 @@ function renderSgibuSection(classId){
  </div>
  <div style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0;">
  <textarea class="sgibu-textarea" id="sgibu_${owner}_${s.id}" data-cat="${_sgibuCurrentCategory}" data-skey="${_sgibuStorageKey(owner)}" placeholder="내용을 입력하세요..." oninput="onSgibuInput('${owner}',${s.id},this)">${escHtml(text)}</textarea>
- <div style="display:flex;justify-content:flex-end;gap:10px;">
- <span class="sgibu-char-count ${charColor}" id="sgibuChar_${owner}_${s.id}">${charDisplay}</span>
- <span class="sgibu-byte-count ${byteColor}" id="sgibuByte_${owner}_${s.id}">${byteDisplay}</span>
+ <div style="display:flex;justify-content:flex-end;align-items:baseline;gap:10px;">
+ <span class="sgibu-byte-count ${cnt.over?'sgibu-limit-over':''}" id="sgibuByte_${owner}_${s.id}">${cnt.byteText}</span>
+ <span class="sgibu-char-count" id="sgibuChar_${owner}_${s.id}">${cnt.charText}</span>
  </div>
  </div>
  </div>`;
@@ -10561,13 +10587,11 @@ function closeSgibuLevelPopup(){document.querySelectorAll('.sgibu-level-popup.op
 function onSgibuInput(classId,studentId,el){
  el.style.height='auto';el.style.height=el.scrollHeight+'px';
  const text=el.value;
- const charLen=text.length;
- const byteLen=getSgibuByteLength(text);
  const charEl=document.getElementById(`sgibuChar_${classId}_${studentId}`);
  const byteEl=document.getElementById(`sgibuByte_${classId}_${studentId}`);
- const {maxChar:_mxC,maxByte:_mxB}=getSgibuClassLimit(String(classId).startsWith('c_')?classId:(_sgibuCurrentClassId||classId),_sgibuCurrentCategory);
- if(charEl){let d=`${charLen}자`,col='';if(_mxC>0){const r=_mxC-charLen;if(r<0){col='sgibu-limit-over';d=`${charLen}/${_mxC}자`;}else if(r<=Math.max(Math.floor(_mxC*0.1),10)){col='sgibu-limit-warn';d=`${charLen}/${_mxC}자`;}else{d=`${charLen}/${_mxC}자`;}}else{if(charLen>500)col='sgibu-limit-over';else if(charLen>400)col='sgibu-limit-warn';}charEl.textContent=d;charEl.className='sgibu-char-count '+col;}
- if(byteEl){let d=`${byteLen}B`,col='';if(_mxB>0){const r=_mxB-byteLen;if(r<0){col='sgibu-limit-over';d=`${byteLen}/${_mxB}B`;}else if(r<=Math.max(Math.floor(_mxB*0.1),20)){col='sgibu-limit-warn';d=`${byteLen}/${_mxB}B`;}else{d=`${byteLen}/${_mxB}B`;}}else{if(byteLen>1000)col='sgibu-limit-over';else if(byteLen>800)col='sgibu-limit-warn';}byteEl.textContent=d;byteEl.className='sgibu-byte-count '+col;}
+ const cnt=_sgibuCountInfo(text,getSgibuClassLimit(String(classId).startsWith('c_')?classId:(_sgibuCurrentClassId||classId),el.dataset.cat||_sgibuCurrentCategory));
+ if(charEl)charEl.textContent=cnt.charText;
+ if(byteEl){byteEl.textContent=cnt.byteText;byteEl.classList.toggle('sgibu-limit-over',cnt.over);}
  el.dataset.dirty='1';
  _sgibuQueueEl(el);
  clearTimeout(_sgibuSaveTimer);
