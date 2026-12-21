@@ -1462,6 +1462,15 @@ body.has-fav-bar .main{padding-bottom:100px;}
  <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('ankExportModal')">취소</button><button class="btn btn-primary" id="ankExportGo" onclick="runAnkExport()">내보내기</button></div>
  </div>
 </div>
+<!-- 모달: 생기부 이전 내용 -->
+<div class="modal-overlay" id="sgibuHistoryModal">
+ <div class="modal" style="max-width:520px;">
+ <div class="modal-title">이전 내용</div>
+ <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:8px;">글이 크게 줄어들 때, 엑셀 가져오기로 바뀔 때, 다른 기기와 같은 칸을 동시에 고쳐 겹쳤을 때 밀려난 글이 여기에 자동으로 남아요. (최근 100개)</div>
+ <div id="sgibuHistoryList" style="max-height:55vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;"></div>
+ <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('sgibuHistoryModal')">닫기</button></div>
+ </div>
+</div>
 <!-- 모달: 학급 추가 -->
 <div class="modal-overlay" id="addClassModal">
  <div class="modal" style="max-width:360px;">
@@ -1967,6 +1976,11 @@ function importAllData(file){
  if(_isBackupKey(k))return;
  localStorage.setItem(k,data[k]);
  });
+ /* 복원한 내용이 새로고침 직후 서버의 (더 최신인) 데이터에 도로 덮이지 않도록, 지금 시각으로 "이 기기가 최신"
+ 표시를 하고 서버에 올릴 변경으로 남긴다. 생기부 글 병합 기준도 초기화해 복원한 글이 우선되게 한다 */
+ localStorage.setItem('_savedAt',Date.now());
+ localStorage.setItem('_dirty','1');
+ localStorage.removeItem('_sgBaseH');
  showToast(' 복원되었습니다. 새로고침합니다');
  setTimeout(()=>location.reload(),700);
  }catch(err){
@@ -2020,16 +2034,10 @@ document.addEventListener('focusout',e=>{
  clearTimeout(_noteSaveTimer);
  saveCurrentNote(_currentNoteId);
  }
- /* 생기부 textarea */
- const sm=el.id?el.id.match(/^sgibu_(\d+)_(\d+)$/):null;
- if(sm&&typeof _sgibuCurrentCategory!=='undefined'){
- clearTimeout(_sgibuSaveTimer);
- let _sgibuRec=DB.get('sgibuRecords');if(!_sgibuRec||Array.isArray(_sgibuRec))_sgibuRec={};
- const _cid=sm[1],_sid=Number(sm[2]),_skey=_sgibuStorageKey(_cid);
- if(!_sgibuRec[_skey])_sgibuRec[_skey]={};
- if(!_sgibuRec[_skey][_sid]||typeof _sgibuRec[_skey][_sid]!=='object')_sgibuRec[_skey][_sid]={};
- _sgibuRec[_skey][_sid][_sgibuCurrentCategory]=el.value;
- DB.set('sgibuRecords',_sgibuRec);
+ /* 생기부 textarea — 입력한 적이 있는 칸만 즉시 저장(직접 입력하지 않은 칸을 낡은 화면 값으로 덮지 않도록) */
+ if(el.classList&&el.classList.contains('sgibu-textarea')){
+ if(el.dataset.dirty==='1')_sgibuQueueEl(el);
+ _sgibuFlushPending();
  }
  /* 안내사항 textarea */
  if(el.id==='noticeContent'){
@@ -2038,6 +2046,18 @@ document.addEventListener('focusout',e=>{
  }
 },true);
 
+/* ④ 화면을 벗어나는 순간(앱 전환·탭 닫기·새로고침)에도 쓰던 글을 먼저 저장하고 서버로 보낸다 */
+function _flushAllPendingNow(){
+ try{
+ document.querySelectorAll('.sgibu-textarea').forEach(el=>{if(el.dataset.dirty==='1')_sgibuQueueEl(el);});
+ _sgibuFlushPending();
+ _dirtyEls.forEach(el=>{clearTimeout(el._saveTimer);_flushMemoEl(el);});
+ if(typeof _noteSaveTimer!=='undefined'&&typeof _currentNoteId!=='undefined'&&_currentNoteId&&document.getElementById('noteContentInput')){clearTimeout(_noteSaveTimer);saveCurrentNote(_currentNoteId);}
+ }catch(e){}
+ if(window._syncNowIfDirty)window._syncNowIfDirty();
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')_flushAllPendingNow();});
+window.addEventListener('pagehide',_flushAllPendingNow);
 /* ③ iOS 보험: 화면 다른 곳 터치하면 즉시 저장 */
 document.addEventListener('touchstart',e=>{
  if(_dirtyEls.size===0)return;
@@ -2112,17 +2132,8 @@ function manualSave(){
  saveCurrentNote(_currentNoteId);
  }
  /* ③ 생기부 미저장 내용 강제 flush */
- clearTimeout(_sgibuSaveTimer);
- document.querySelectorAll('.sgibu-textarea').forEach(el=>{
- const m=el.id.match(/^sgibu_(\d+)_(\d+)$/);
- if(!m)return;
- const classId=m[1],studentId=Number(m[2]),skey=_sgibuStorageKey(classId);
- let records=DB.get('sgibuRecords');if(!records||Array.isArray(records))records={};
- if(!records[skey])records[skey]={};
- if(typeof records[skey][studentId]!=='object'||records[skey][studentId]===null)records[skey][studentId]={};
- records[skey][studentId][_sgibuCurrentCategory]=el.value;
- DB.set('sgibuRecords',records);
- });
+ document.querySelectorAll('.sgibu-textarea').forEach(el=>{if(el.dataset.dirty==='1')_sgibuQueueEl(el);});
+ _sgibuFlushPending();
  }catch(e){
  console.error('저장 준비 중 오류:',e);
  restoreSaveBtns();
@@ -9671,6 +9682,113 @@ function closeNotepadPanel(){
  생기부 작성 기능
 ══════════════════════════════ */
 let _sgibuSaveTimer=null;
+/* ── 생기부 글 저장 안전장치 ──
+ 예전엔 입력 0.6초 뒤 "그 순간의" 항목·학기로 저장했다 — 그 사이에 항목 탭이나 학기를 바꾸면
+ 글이 엉뚱한 항목에 덮어써지거나 저장이 빠졌다. 이제는 입력하는 순간 어느 항목·학기·학생의
+ 글인지 함께 대기열에 넣어두고, 포커스를 잃을 때·화면을 벗어날 때·서버와 맞출 때도 바로 저장한다. */
+const _sgibuPending=new Map();
+const _SGIBU_HIST_KEY='_sgibuHistory';
+function _sgibuHistoryAdd(e){
+ try{
+ if(!e||!e.text||String(e.text).trim().length<10)return;
+ const list=JSON.parse(localStorage.getItem(_SGIBU_HIST_KEY)||'[]');
+ if(list.some(h=>h.skey===e.skey&&String(h.sid)===String(e.sid)&&h.cat===e.cat&&h.text===e.text))return;
+ list.unshift({t:Date.now(),skey:e.skey,sid:e.sid,cat:e.cat,text:e.text,why:e.why||''});
+ while(list.length>100)list.pop();
+ localStorage.setItem(_SGIBU_HIST_KEY,JSON.stringify(list));
+ }catch(err){}
+}
+function _sgibuQueueEl(el){
+ if(!el||!el.id)return;
+ const m=el.id.match(/^sgibu_(.+)_(\d+)$/);
+ if(!m)return;
+ const owner=m[1],sid=m[2];
+ const cat=el.dataset.cat||_sgibuCurrentCategory;
+ const skey=el.dataset.skey||_sgibuStorageKey(owner);
+ _sgibuPending.set(skey+'|'+sid+'|'+cat,{skey,sid,cat,text:el.value,el});
+}
+function _sgibuFlushPending(){
+ clearTimeout(_sgibuSaveTimer);
+ if(!_sgibuPending.size)return false;
+ const items=[..._sgibuPending.values()];
+ _sgibuPending.clear();
+ let records=DB.get('sgibuRecords');if(!records||Array.isArray(records))records={};
+ let changed=false;
+ items.forEach(it=>{
+ if(it.el&&it.el.dataset)it.el.dataset.dirty='';
+ if(!records[it.skey]||typeof records[it.skey]!=='object')records[it.skey]={};
+ let r=records[it.skey][it.sid];
+ if(typeof r==='string')r=records[it.skey][it.sid]={subject:r};
+ if(!r||typeof r!=='object')r=records[it.skey][it.sid]={};
+ const old=r[it.cat]||'';
+ if(old===it.text)return;
+ /* 긴 글이 통째로(또는 절반 아래로) 줄어드는 저장은 직전 글을 "이전 내용"에 남겨둔다 */
+ if(old.length>=30&&it.text.length<old.length*0.5)_sgibuHistoryAdd({skey:it.skey,sid:it.sid,cat:it.cat,text:old,why:'shrink'});
+ r[it.cat]=it.text;changed=true;
+ });
+ if(changed)DB.set('sgibuRecords',records);
+ return changed;
+}
+function _sgibuHistoryList(){try{return JSON.parse(localStorage.getItem(_SGIBU_HIST_KEY)||'[]');}catch(e){return[];}}
+function _sgibuHistoryWho(h){
+ const m=String(h.skey).match(/^(.*)_(\d{4})_(\d)$/);
+ const owner=m?m[1]:String(h.skey);
+ const catLabel=(getSgibuCategories().find(c=>c.id===h.cat)||{}).label||h.cat;
+ let where='',name='';
+ if(owner.startsWith('c_')){
+ const cat=getSgibuCategories().find(c=>'c_'+c.id===owner);
+ where=cat?cat.label:'추가 항목';
+ const st=cat&&(cat.students||[]).find(x=>String(x.id)===String(h.sid));
+ name=st?st.name:'';
+ }else{
+ const cls=DB.get('classes').find(c=>String(c.id)===owner);
+ where=cls?cls.grade+'학년 '+cls.classNum+'반':'(삭제된 학급)';
+ const st=cls&&(cls.students||[]).find(x=>String(x.id)===String(h.sid));
+ name=st?st.name:'';
+ }
+ return {where,name:name||'학생',catLabel,sem:m?m[2]+'년 '+m[3]+'학기':''};
+}
+function openSgibuHistory(){
+ _sgibuFlushPending();
+ const list=_sgibuHistoryList();
+ const wrap=document.getElementById('sgibuHistoryList');
+ if(!wrap)return;
+ wrap.innerHTML=list.length?list.map((h,i)=>{
+ const w=_sgibuHistoryWho(h);
+ const d=new Date(h.t);
+ const when=(d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+ const why=h.why==='conflict'?'다른 기기와 겹침':(h.why==='restore'?'되돌리기 전':(h.why==='import'?'엑셀 가져오기 전':'글이 크게 줄어듦'));
+ return `<div style="background:var(--surface2);border-radius:10px;padding:10px 12px;">
+ <div style="font-size:0.75rem;color:var(--text-secondary);margin-bottom:4px;">${escHtml(w.where)} · ${escHtml(w.name)} · ${escHtml(w.catLabel)} · ${escHtml(w.sem)}<br>${when} · ${why} · ${h.text.length}자</div>
+ <div style="font-size:0.85rem;white-space:pre-wrap;max-height:110px;overflow:auto;">${escHtml(h.text)}</div>
+ <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:6px;"><button class="btn btn-secondary" style="padding:4px 10px;font-size:0.78rem;" onclick="copySgibuHistory(${i})">복사</button><button class="btn btn-primary" style="padding:4px 10px;font-size:0.78rem;" onclick="restoreSgibuHistory(${i})">이 내용으로 되돌리기</button></div>
+ </div>`;
+ }).join(''):'<div class="empty-state"><p>보관된 이전 내용이 없어요</p></div>';
+ openModal('sgibuHistoryModal');
+}
+function copySgibuHistory(i){
+ const h=_sgibuHistoryList()[i];if(!h)return;
+ const done=()=>showToast(' 복사했어요');
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(h.text).then(done).catch(()=>showToast('⚠ 복사하지 못했어요'));
+ else showToast('⚠ 복사하지 못했어요');
+}
+function restoreSgibuHistory(i){
+ const h=_sgibuHistoryList()[i];if(!h)return;
+ if(!confirm('이 칸의 현재 내용을 이 글로 바꿀까요?\n(지금 내용은 "이전 내용"에 남겨둬요)'))return;
+ _sgibuFlushPending();
+ let records=DB.get('sgibuRecords');if(!records||Array.isArray(records))records={};
+ if(!records[h.skey]||typeof records[h.skey]!=='object')records[h.skey]={};
+ let r=records[h.skey][h.sid];
+ if(typeof r==='string')r=records[h.skey][h.sid]={subject:r};
+ if(!r||typeof r!=='object')r=records[h.skey][h.sid]={};
+ const cur=r[h.cat]||'';
+ if(cur&&cur!==h.text)_sgibuHistoryAdd({skey:h.skey,sid:h.sid,cat:h.cat,text:cur,why:'restore'});
+ r[h.cat]=h.text;
+ DB.set('sgibuRecords',records);
+ closeModal('sgibuHistoryModal');
+ renderSgibuSection(_sgibuCurrentClassId);
+ showToast(' 되돌렸어요');
+}
 let _sgibuCurrentClassId=null;
 let _sgibuCurrentCategory='subject';
 /* 생기부는 학기별로 완전히 다른 내용을 써야 하므로, 실제 저장 키에
@@ -9835,6 +9953,7 @@ function _sgibuNatCmp(a,b){return String(a.number??'').localeCompare(String(b.nu
  추가 항목의 점수/내용/성취도/완료 표시는 기존과 같은 저장소를 쓰되, 학급 번호 자리에 'c_항목id'를 넣어 학급 것과 겹치지 않게 한다. */
 function _sgibuIsCustom(catId){return !SGIBU_FIXED_IDS.includes(catId);}
 function renderSgibuSection(classId){
+ _sgibuFlushPending();
  _sgibuCurrentClassId=classId?Number(classId):null;
  const c=document.getElementById('sgibuContent');if(!c)return;
  const curCid=_sgibuCurrentClassId;
@@ -9880,6 +9999,7 @@ function renderSgibuSection(classId){
  <div style="padding:12px 16px;background:var(--surface2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
  <span style="font-weight:700;font-size:0.95rem;">${titleText}${limitHint}</span>
  <div style="display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;align-items:center;">
+ <button onclick="openSgibuHistory()" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text-secondary);cursor:pointer;font-family:inherit;">이전 내용${_sgibuHistoryList().length?' ('+_sgibuHistoryList().length+')':''}</button>
  <button onclick="openSgibuCatSettings('${owner}','${_sgibuCurrentCategory}')" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid rgba(129,140,248,0.5);background:rgba(79,70,229,0.12);color:var(--primary-light);cursor:pointer;font-family:inherit;">항목 설정</button>
  <button onclick="exportSgibuToExcel(${curCid||'null'})" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid rgba(52,211,153,0.5);background:rgba(16,185,129,0.15);color:#10B981;cursor:pointer;font-family:inherit;"> Excel 내보내기</button>
  ${isCustom?'':`<button onclick="importSgibuFromExcel(${curCid})" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid rgba(96,165,250,0.5);background:rgba(59,130,246,0.15);color:#60A5FA;cursor:pointer;font-family:inherit;"> Excel 가져오기</button>
@@ -9921,7 +10041,7 @@ function renderSgibuSection(classId){
  ${stuActions}
  </div>
  <div style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0;">
- <textarea class="sgibu-textarea" id="sgibu_${owner}_${s.id}" placeholder="내용을 입력하세요..." oninput="onSgibuInput('${owner}',${s.id},this)">${escHtml(text)}</textarea>
+ <textarea class="sgibu-textarea" id="sgibu_${owner}_${s.id}" data-cat="${_sgibuCurrentCategory}" data-skey="${_sgibuStorageKey(owner)}" placeholder="내용을 입력하세요..." oninput="onSgibuInput('${owner}',${s.id},this)">${escHtml(text)}</textarea>
  <div style="display:flex;justify-content:flex-end;gap:10px;">
  <span class="sgibu-char-count ${charColor}" id="sgibuChar_${owner}_${s.id}">${charDisplay}</span>
  <span class="sgibu-byte-count ${byteColor}" id="sgibuByte_${owner}_${s.id}">${byteDisplay}</span>
@@ -10252,8 +10372,14 @@ async function handleSgibuExcelFile(event,classId){
  if(!records||Array.isArray(records))records={};
  const skey=_sgibuStorageKey(classId);
  if(!records[skey])records[skey]={};
+ _sgibuFlushPending();
+ records=DB.get('sgibuRecords');if(!records||Array.isArray(records))records={};
+ if(!records[skey])records[skey]={};
  changes.forEach(({studentId,content})=>{
+ if(typeof records[skey][studentId]==='string')records[skey][studentId]={subject:records[skey][studentId]};
  if(typeof records[skey][studentId]!=='object'||records[skey][studentId]===null)records[skey][studentId]={};
+ const _old=records[skey][studentId][_sgibuCurrentCategory]||'';
+ if(_old&&_old!==content)_sgibuHistoryAdd({skey,sid:studentId,cat:_sgibuCurrentCategory,text:_old,why:'import'});
  records[skey][studentId][_sgibuCurrentCategory]=content;
  });
  DB.set('sgibuRecords',records);
@@ -10332,20 +10458,14 @@ function onSgibuInput(classId,studentId,el){
  const {maxChar:_mxC,maxByte:_mxB}=getSgibuClassLimit(String(classId).startsWith('c_')?classId:(_sgibuCurrentClassId||classId),_sgibuCurrentCategory);
  if(charEl){let d=`${charLen}자`,col='';if(_mxC>0){const r=_mxC-charLen;if(r<0){col='sgibu-limit-over';d=`${charLen}/${_mxC}자`;}else if(r<=Math.max(Math.floor(_mxC*0.1),10)){col='sgibu-limit-warn';d=`${charLen}/${_mxC}자`;}else{d=`${charLen}/${_mxC}자`;}}else{if(charLen>500)col='sgibu-limit-over';else if(charLen>400)col='sgibu-limit-warn';}charEl.textContent=d;charEl.className='sgibu-char-count '+col;}
  if(byteEl){let d=`${byteLen}B`,col='';if(_mxB>0){const r=_mxB-byteLen;if(r<0){col='sgibu-limit-over';d=`${byteLen}/${_mxB}B`;}else if(r<=Math.max(Math.floor(_mxB*0.1),20)){col='sgibu-limit-warn';d=`${byteLen}/${_mxB}B`;}else{d=`${byteLen}/${_mxB}B`;}}else{if(byteLen>1000)col='sgibu-limit-over';else if(byteLen>800)col='sgibu-limit-warn';}byteEl.textContent=d;byteEl.className='sgibu-byte-count '+col;}
+ el.dataset.dirty='1';
+ _sgibuQueueEl(el);
  clearTimeout(_sgibuSaveTimer);
  _sgibuSaveTimer=setTimeout(()=>{
- let records=DB.get('sgibuRecords');if(!records||Array.isArray(records))records={};
- const skey=_sgibuStorageKey(classId);
- if(!records[skey])records[skey]={};
- if(typeof records[skey][studentId]==='string'){
- const oldText=records[skey][studentId];
- records[skey][studentId]={subject:oldText};
- }
- if(!records[skey][studentId]||typeof records[skey][studentId]!=='object')records[skey][studentId]={};
- records[skey][studentId][_sgibuCurrentCategory]=text;
- DB.set('sgibuRecords',records);
+ if(_sgibuFlushPending()){
  const st=document.getElementById('sgibuSaveStatus');
  if(st){st.textContent=' 저장됨';setTimeout(()=>{if(st)st.textContent='';},1500);}
+ }
  },600);
 }
 /* ── 전역 서식 단축키 (contenteditable 및 textarea 공통) ── */
@@ -10574,6 +10694,7 @@ window._SUPA={url:SUPA_URL,key:SUPA_KEY};
 const DK=['schedules','scheduleTypes','bookmarks','bookmarkGroups','memoLists','memoItems','counselings','timetable','classes','evaluations','attendanceRecords','fieldTrips','specialPrograms','dailyNotices','noteGroups','noteItems','sgibuRecords','favBarIds','sgibuCategories','sgibuAchievements','sgibuClassLimits','sgibuDone','seatCharts','cleaningCharts','admissionScores','mockGradeCuts'];
 const SK=['titleEmoji','titleName','colorPrimary','colorSecondary','homeroomMyClassId','pinnedMobileTabs','sgibuSemesterSel'];
 let _isSaving=false;
+let _setSeq=0; /* DB.set이 불릴 때마다 증가 — 서버에 올리는 사이 새로 쓴 게 있었는지 알아내는 데 쓴다 */
 let _dbReady=false;
 let _saveToastTimer=null;
 /* ── 데이터 소실 방지 안전장치: 핵심 데이터가 갑자기 크게 줄어든 채로
@@ -10723,6 +10844,59 @@ function _mergeClasses(localArr,remoteArr){
  });
  return changed?[...byId.values()]:localArr;
 }
+/* ── 생기부 글 병합(학생·항목 한 칸 단위) ──
+ sgibuRecords는 "학급_연도_학기" 통째로 한 덩어리라, 다른 기기에서 고친 한 학생의 글이 이 기기의
+ 낡은 덩어리에 덮여 사라질 수 있었다. 이제 (학급·학기, 학생, 항목) 한 칸씩 3자 비교한다:
+ 마지막으로 서버와 맞춘 시점(_sgBase) 이후 이 기기에서 안 고친 칸은 서버 값을 받고, 서버에서 안 고친
+ 칸은 이 기기 값을 유지하며, 둘 다 고쳐 서로 다르면 이 기기 값을 쓰되 진 쪽 글을 "이전 내용"에 보관한다.
+ 병합은 글을 지우는 방향(빈 값으로 덮기)으로는 절대 동작하지 않는다. */
+let _sgBase=null;
+try{_sgBase=JSON.parse(localStorage.getItem('_sgBaseH')||'null');}catch(e){_sgBase=null;}
+/* 기준(_sgBase)은 글 전체가 아니라 칸마다 짧은 해시만 저장해 용량을 거의 쓰지 않고, 앱을 껐다 켜도 이어진다 */
+function _sgHash(t){if(!t)return'';let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}return(h>>>0).toString(36)+'.'+t.length.toString(36);}
+function _sgMakeBase(rec){const m={};const lv=[];_sgLeaves(rec,lv);lv.forEach(([k,sid,c])=>{const t=_sgGet(rec,k,sid,c);if(t)m[k+'\u0001'+sid+'\u0001'+c]=_sgHash(t);});return m;}
+function _sgSaveBase(rec){_sgBase=_sgMakeBase(rec);try{localStorage.setItem('_sgBaseH',JSON.stringify(_sgBase));}catch(e){}}
+function _sgClone(o){try{return(o&&typeof o==='object'&&!Array.isArray(o))?JSON.parse(JSON.stringify(o)):{};}catch(e){return{};}}
+function _sgGet(o,k,sid,c){const kv=o&&o[k];const r=kv&&kv[sid];if(r==null)return'';if(typeof r==='string')return c==='subject'?r:'';return typeof r==='object'&&r[c]!=null?String(r[c]):'';}
+function _sgSet(o,k,sid,c,v){
+ if(!o[k]||typeof o[k]!=='object')o[k]={};
+ let r=o[k][sid];
+ if(typeof r==='string')r=o[k][sid]={subject:r};
+ if(!r||typeof r!=='object')r=o[k][sid]={};
+ r[c]=v;
+}
+function _sgLeaves(o,out){
+ if(!o||typeof o!=='object'||Array.isArray(o))return;
+ Object.keys(o).forEach(k=>{const kv=o[k];if(!kv||typeof kv!=='object')return;Object.keys(kv).forEach(sid=>{const r=kv[sid];if(typeof r==='string')out.push([k,sid,'subject']);else if(r&&typeof r==='object')Object.keys(r).forEach(c=>out.push([k,sid,c]));});});
+}
+function _sgibuMerge(localRec,remoteRec,baseMap,preferLocal){
+ const merged=_sgClone(localRec);
+ if(!remoteRec||typeof remoteRec!=='object'||Array.isArray(remoteRec))return{merged,changed:false};
+ const dead=_tombstoneSet('sgibuRecords');
+ const leaves=[];_sgLeaves(merged,leaves);_sgLeaves(remoteRec,leaves);
+ const seen=new Set();let changed=false;
+ leaves.forEach(([k,sid,c])=>{
+ const id=k+'\u0001'+sid+'\u0001'+c;
+ if(seen.has(id))return;seen.add(id);
+ const L=_sgGet(merged,k,sid,c),R=_sgGet(remoteRec,k,sid,c);
+ if(L===R||R==='')return;
+ if(!(k in merged)&&dead.has(k))return;
+ let takeRemote;
+ const hb=baseMap?(baseMap[id]||''):null;
+ if(L===''){
+ takeRemote=!(baseMap&&hb===_sgHash(R));
+ }else if(baseMap){
+ if(_sgHash(L)===hb)takeRemote=true;
+ else if(_sgHash(R)===hb)takeRemote=false;
+ else{takeRemote=!preferLocal;_sgibuHistoryAdd({skey:k,sid,cat:c,text:takeRemote?L:R,why:'conflict'});}
+ }else{
+ takeRemote=!preferLocal;
+ _sgibuHistoryAdd({skey:k,sid,cat:c,text:takeRemote?L:R,why:'conflict'});
+ }
+ if(takeRemote){_sgSet(merged,k,sid,c,R);changed=true;}
+ });
+ return{merged,changed};
+}
 const _MERGE_DICT_KEYS=new Set(['sgibuRecords','sgibuAchievements','sgibuClassLimits','sgibuDone','seatCharts','cleaningCharts','admissionScores','mockGradeCuts','timetable']);
 function _mergeCollection(key,localVal,remoteVal){
  if(key==='classes')return _mergeClasses(localVal,remoteVal);
@@ -10756,23 +10930,33 @@ function _guardBeforeApplyRemote(remoteData){
 }
 async function syncAll(isManual=false){
  if(!_dbReady){console.warn(' 안전장치: 서버 미로드 상태에서 저장 차단');showToast(' 데이터 로딩 중... 잠시 후 자동 저장됩니다');return;}
+ /* 서버 응답을 기다리는 동안 새로 쓴 글이 아래 스냅샷에서 빠지지 않도록, 서버 데이터를 먼저 받고
+ 그 직후(중간에 await 없이) 로컬을 읽어 병합·저장한다. 아직 대기 중인 생기부 글도 먼저 저장해 둔다. */
+ let _remoteForMerge=null;
+ try{_remoteForMerge=await fetchRemote();}catch(e){}
+ try{_sgibuFlushPending();}catch(e){}
+ const _seqAtSnap=_setSeq;
 const p={};
 DK.forEach(k=>{p[k]=JSON.parse(localStorage.getItem(k)||(k==='timetable'||k==='sgibuRecords'||k==='sgibuAchievements'||k==='sgibuClassLimits'||k==='sgibuDone'||k==='seatCharts'||k==='cleaningCharts'||k==='admissionScores'||k==='mockGradeCuts'?'{}':'[]'));if((k==='sgibuRecords'||k==='sgibuAchievements'||k==='sgibuClassLimits'||k==='sgibuDone'||k==='seatCharts'||k==='cleaningCharts'||k==='admissionScores'||k==='mockGradeCuts')&&Array.isArray(p[k]))p[k]={};});
 const _hasData=DK.some(k=>{const v=p[k];return Array.isArray(v)?v.length>0:(typeof v==='object'&&v!==null&&Object.keys(v).length>0);});
  const _hasSettings=SK.some(k=>localStorage.getItem(k)&&localStorage.getItem(k)!=='');
  if(!_hasData&&!_hasSettings){console.warn(' 안전장치: 로컬이 비어있어 서버 덮어쓰기 차단');showToast('⚠ 데이터가 비어있어 저장이 차단되었습니다');return;}
- let _remoteForMerge=null;
- try{_remoteForMerge=await fetchRemote();}catch(e){}
  if(_remoteForMerge){
  let _mergedAnything=false;
  DK.forEach(k=>{
+ if(k==='sgibuRecords'){
+ const r=_sgibuMerge(p[k],_remoteForMerge[k],_sgBase,true);
+ if(r.changed){p[k]=r.merged;_mergedAnything=true;}
+ return;
+ }
  const merged=_mergeCollection(k,p[k],_remoteForMerge[k]);
  if(merged!==p[k]){p[k]=merged;_mergedAnything=true;}
  });
  if(_mergedAnything){
  DK.forEach(k=>localStorage.setItem(k,JSON.stringify(p[k])));
  const activeId=document.querySelector('.section.active')?.id;
- if(activeId)({home:updateHome,bookmarks:renderBookmarks,memos:renderMemoSection,students:renderStudentsSection,timetable:renderTimetable,homeroom:renderHomeroomSection}[activeId])?.();_rerenderHrSubTab();
+ if(!_isSgibuTyping()&&activeId)({home:updateHome,bookmarks:renderBookmarks,memos:renderMemoSection,students:renderStudentsSection,timetable:renderTimetable,homeroom:renderHomeroomSection}[activeId])?.();
+ if(!_isSgibuTyping())_rerenderHrSubTab();
  }
  }
  if(!(await _guardBeforePush(p,_remoteForMerge)))return;
@@ -10786,19 +10970,33 @@ p._savedAt=Date.now();
  그대로 반환해서, 호출자가 진짜 성공/실패를 기다렸다가 알 수 있게 한다. 15초가
  지나도 응답이 없으면(회선이 아예 멈춘 경우) 타임아웃으로 실패 처리한다. */
  return fetch(`${SUPA_URL}/rest/v1/kosick_data?on_conflict=user_id`,{method:'POST',headers:{...SUPA_HEADERS,Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{user_id:SUPA_USER,data:p}]),signal:AbortSignal.timeout(15000)})
- .then(res=>{if(!res.ok)throw new Error('save failed');if(p._savedAt>=Number(localStorage.getItem('_savedAt')||0))localStorage.setItem('_savedAt',p._savedAt);_isSaving=false;if(!isManual){clearTimeout(_saveToastTimer);_saveToastTimer=setTimeout(()=>showToast(' 자동 저장 완료'),200);}})
+ .then(res=>{if(!res.ok)throw new Error('save failed');if(p._savedAt>=Number(localStorage.getItem('_savedAt')||0))localStorage.setItem('_savedAt',p._savedAt);if(_setSeq===_seqAtSnap)localStorage.removeItem('_dirty');_sgSaveBase(p.sgibuRecords);_isSaving=false;if(!isManual){clearTimeout(_saveToastTimer);_saveToastTimer=setTimeout(()=>showToast(' 자동 저장 완료'),200);}})
  .catch(e=>{console.error('저장 실패:',e);_isSaving=false;if(!isManual)showToast(' 저장 실패! 네트워크를 확인해주세요.');throw e;});
 }
 window._syncSettings=syncAll;
+function _isSgibuTyping(){const el=document.activeElement;return!!(el&&el.classList&&el.classList.contains('sgibu-textarea'));}
 function applyRemoteData(data){
-DK.forEach(k=>{if(data[k]!==undefined){let _v=data[k];if((k==='sgibuRecords'||k==='sgibuAchievements'||k==='sgibuClassLimits'||k==='sgibuDone'||k==='seatCharts'||k==='cleaningCharts'||k==='admissionScores'||k==='mockGradeCuts')&&Array.isArray(_v))_v={};localStorage.setItem(k,JSON.stringify(_v));}});
+ try{_sgibuFlushPending();}catch(e){}
+ const _wasDirty=localStorage.getItem('_dirty')==='1';
+DK.forEach(k=>{if(k==='sgibuRecords'&&data[k]!==undefined){
+ /* 생기부 글은 통째로 덮지 않고 칸 단위로 합쳐, 아직 서버에 못 올린 이 기기의 글을 지키고 진 쪽은 "이전 내용"에 남긴다 */
+ let cur=null;try{cur=JSON.parse(localStorage.getItem(k)||'null');}catch(e){}
+ const rr=(data[k]&&typeof data[k]==='object'&&!Array.isArray(data[k]))?data[k]:{};
+ const m=_sgibuMerge(cur&&typeof cur==='object'&&!Array.isArray(cur)?cur:{},rr,_sgBase,_wasDirty);
+ localStorage.setItem(k,JSON.stringify(m.merged));
+ return;
+ }
+ if(data[k]!==undefined){let _v=data[k];if((k==='sgibuRecords'||k==='sgibuAchievements'||k==='sgibuClassLimits'||k==='sgibuDone'||k==='seatCharts'||k==='cleaningCharts'||k==='admissionScores'||k==='mockGradeCuts')&&Array.isArray(_v))_v={};localStorage.setItem(k,JSON.stringify(_v));}});
  SK.forEach(k=>{if(data[k]!==undefined&&data[k]!=='')localStorage.setItem(k,data[k]);});
- localStorage.setItem('_savedAt',Number(data._savedAt||0));
+ localStorage.setItem('_savedAt',_wasDirty?Math.max(Number(data._savedAt||0),Number(localStorage.getItem('_savedAt')||0)):Number(data._savedAt||0));
+ _sgSaveBase(data.sgibuRecords);
  if(typeof _migrateNoticeCarryOverTags==='function')_migrateNoticeCarryOverTags();
  initHeaderTitle();initColors();initPinnedTabs();
  renderFavBar();
  const activeId=document.querySelector('.section.active')?.id;
  if(activeId)({home:updateHome,bookmarks:renderBookmarks,memos:renderMemoSection,students:renderStudentsSection,timetable:renderTimetable,homeroom:renderHomeroomSection}[activeId])?.();_rerenderHrSubTab();
+ /* 이 기기에만 있던(아직 서버에 못 올린) 글이 남아 있으면 곧바로 서버로 올린다 */
+ if(_wasDirty){clearTimeout(_debounceTimer);_debounceTimer=setTimeout(syncAll,1500);}
 }
 async function fetchRemote(){
  const res=await fetch(`${SUPA_URL}/rest/v1/kosick_data?user_id=eq.${SUPA_USER}&select=data`,{headers:SUPA_HEADERS});
@@ -10835,6 +11033,7 @@ function refreshIfNewer(){
  _refreshFailCount=0;
  if(!data)return;
  try{
+ try{_sgibuFlushPending();}catch(e){}
  _lastRemoteStamp=Number(data._savedAt||0);
  const localTime=Number(localStorage.getItem('_savedAt')||0);
  const remoteTime=Number(data._savedAt||0);
@@ -10851,14 +11050,23 @@ function refreshIfNewer(){
  DK.forEach(k=>{
  let cur;try{cur=JSON.parse(localStorage.getItem(k)||'null');}catch(e){return;}
  if(cur===null)cur=_MERGE_DICT_KEYS.has(k)?{}:[];
+ if(k==='sgibuRecords'){
+ const r=_sgibuMerge(cur,data[k],_sgBase,true);
+ if(r.changed){localStorage.setItem(k,JSON.stringify(r.merged));changed=true;}
+ _sgSaveBase(data[k]);
+ return;
+ }
  const merged=_mergeCollection(k,cur,data[k]);
  if(merged!==cur){localStorage.setItem(k,JSON.stringify(merged));changed=true;}
  });
  if(changed){
  const activeId=document.querySelector('.section.active')?.id;
- if(activeId)({home:updateHome,bookmarks:renderBookmarks,memos:renderMemoSection,students:renderStudentsSection,timetable:renderTimetable,homeroom:renderHomeroomSection}[activeId])?.();
- _rerenderHrSubTab();
+ if(!_isSgibuTyping()&&activeId)({home:updateHome,bookmarks:renderBookmarks,memos:renderMemoSection,students:renderStudentsSection,timetable:renderTimetable,homeroom:renderHomeroomSection}[activeId])?.();
+ if(!_isSgibuTyping())_rerenderHrSubTab();
  showToast(' 다른 기기에서 추가한 내용을 가져왔어요');
+ clearTimeout(_debounceTimer);_debounceTimer=setTimeout(syncAll,1500);
+ }else if(localStorage.getItem('_dirty')==='1'&&!_isSaving){
+ /* 이 기기에 아직 서버에 못 올린 변경이 남아 있으면(앱을 바로 닫았거나 오프라인이었을 때) 다시 올린다 */
  clearTimeout(_debounceTimer);_debounceTimer=setTimeout(syncAll,1500);
  }
  }catch(e){
@@ -10966,10 +11174,17 @@ DB.set=(k,v)=>{
  _s(k,v);
  if(DK.includes(k))_trackRemovals(k,_old,v);
  localStorage.setItem('_savedAt',Date.now());
+ localStorage.setItem('_dirty','1');_setSeq++;
  clearTimeout(_debounceTimer);
  _debounceTimer=setTimeout(syncAll,1500);
 };
 window._cancelDebounce=()=>clearTimeout(_debounceTimer);
+/* 화면을 벗어나는 순간(앱 전환·닫기)에 서버로 못 올린 변경이 있으면 1.5초 대기 없이 바로 올린다 */
+window._syncNowIfDirty=()=>{
+ if(!_dbReady||_isSaving||localStorage.getItem('_dirty')!=='1')return;
+ clearTimeout(_debounceTimer);
+ try{Promise.resolve(syncAll()).catch(()=>{});}catch(e){}
+};
 loadData();
 document.addEventListener('visibilitychange', () => {
  if (document.visibilityState === 'visible') refreshIfNewer();
