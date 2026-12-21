@@ -9731,7 +9731,7 @@ function _sgibuFlushPending(){
 }
 function _sgibuHistoryList(){try{return JSON.parse(localStorage.getItem(_SGIBU_HIST_KEY)||'[]');}catch(e){return[];}}
 function _sgibuHistoryWho(h){
- const m=String(h.skey).match(/^(.*)_(\d{4})_(\d)$/);
+ const m=String(h.skey).match(/^(.*)_(\d{4})(?:_(\d))?$/);
  const owner=m?m[1]:String(h.skey);
  const catLabel=(getSgibuCategories().find(c=>c.id===h.cat)||{}).label||h.cat;
  let where='',name='';
@@ -9746,7 +9746,7 @@ function _sgibuHistoryWho(h){
  const st=cls&&(cls.students||[]).find(x=>String(x.id)===String(h.sid));
  name=st?st.name:'';
  }
- return {where,name:name||'학생',catLabel,sem:m?m[2]+'년 '+m[3]+'학기':''};
+ return {where,name:name||'학생',catLabel,sem:m?m[2]+'년'+(m[3]?' '+m[3]+'학기':''):''};
 }
 function openSgibuHistory(){
  _sgibuFlushPending();
@@ -9757,7 +9757,7 @@ function openSgibuHistory(){
  const w=_sgibuHistoryWho(h);
  const d=new Date(h.t);
  const when=(d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
- const why=h.why==='conflict'?'다른 기기와 겹침':(h.why==='restore'?'되돌리기 전':(h.why==='import'?'엑셀 가져오기 전':'글이 크게 줄어듦'));
+ const why=h.why==='conflict'?'다른 기기와 겹침':(h.why==='restore'?'되돌리기 전':(h.why==='import'?'엑셀 가져오기 전':(h.why==='semester'?'1학기 글(연 1회로 합치기 전)':'글이 크게 줄어듦')));
  return `<div style="background:var(--surface2);border-radius:10px;padding:10px 12px;">
  <div style="font-size:0.75rem;color:var(--text-secondary);margin-bottom:4px;">${escHtml(w.where)} · ${escHtml(w.name)} · ${escHtml(w.catLabel)} · ${escHtml(w.sem)}<br>${when} · ${why} · ${h.text.length}자</div>
  <div style="font-size:0.85rem;white-space:pre-wrap;max-height:110px;overflow:auto;">${escHtml(h.text)}</div>
@@ -9804,7 +9804,97 @@ function _sgibuInitSemester(){
  _sgibuYear=(saved&&saved.year)||new Date().getFullYear();
  _sgibuSemester=(saved&&saved.sem)||_sgibuDefaultSemester();
 }
-function _sgibuStorageKey(classId){_sgibuInitSemester();return`${classId}_${_sgibuYear}_${_sgibuSemester}`;}
+/* 과목별세부능력및특기사항만 학기별로 쓰고, 그 밖의 항목(자율자치·동아리·행동특성·추가 항목)은 한 해에 한 번만 쓰므로
+ 학기 없이 "{학급}_{연도}"로 저장한다. cat을 안 주면 지금 보고 있는 항목 기준이다. */
+function _sgibuIsYearly(cat){return cat!=='subject';}
+function _sgibuStorageKey(classId,cat){
+ _sgibuInitSemester();
+ const c=cat===undefined?_sgibuCurrentCategory:cat;
+ return _sgibuIsYearly(c)?`${classId}_${_sgibuYear}`:`${classId}_${_sgibuYear}_${_sgibuSemester}`;
+}
+/* 예전에 학기별 칸에 써 둔 연 1회 항목의 글·성취도·완료 표시·글자 수 설정을 연도 칸으로 복사한다.
+ 원본(학기 칸)은 지우지 않고, 연도 칸에 아직 아무것도 쓴 적이 없을 때만 복사하므로 몇 번을 불러도 안전하다.
+ 1·2학기에 모두 글이 있으면 2학기 글을 쓰고 1학기 글은 "이전 내용"에 남긴다. */
+function _sgibuMigrateYearly(){
+ /* 서버 데이터를 받기 전에 이 기기의 낡은 학기 칸 내용을 연도 칸으로 복사해 버리면, 다른 기기에서 이미 고친 최신 글보다
+ 우선해 버릴 수 있다 — 서버와 맞춘 뒤에만 정리한다 */
+ if(!window._sgibuDataReady)return;
+ try{
+ const LEG=/^(.*)_(\d{4})_([12])$/;
+ let rec=DB.get('sgibuRecords');if(!rec||Array.isArray(rec))rec={};
+ const cand={};
+ Object.keys(rec).forEach(k=>{
+ const m=k.match(LEG);const kv=rec[k];
+ if(!m||!kv||typeof kv!=='object')return;
+ Object.keys(kv).forEach(sid=>{
+ const r=kv[sid];if(!r||typeof r!=='object')return;
+ Object.keys(r).forEach(cat=>{
+ const t=r[cat];
+ if(cat==='subject'||!t||typeof t!=='string')return;
+ (cand[m[1]+'|'+m[2]+'|'+sid+'|'+cat]=cand[m[1]+'|'+m[2]+'|'+sid+'|'+cat]||{})[m[3]]=t;
+ });
+ });
+ });
+ let recChanged=false;
+ Object.keys(cand).forEach(id=>{
+ const [owner,year,sid,cat]=id.split('|');
+ const yk=owner+'_'+year;
+ const cur=rec[yk]&&rec[yk][sid]&&typeof rec[yk][sid]==='object'?rec[yk][sid][cat]:undefined;
+ if(cur!==undefined)return;
+ const c=cand[id];
+ if(c[1]&&c[2]&&c[1]!==c[2])_sgibuHistoryAdd({skey:yk,sid,cat,text:c[1],why:'semester'});
+ if(!rec[yk]||typeof rec[yk]!=='object')rec[yk]={};
+ if(!rec[yk][sid]||typeof rec[yk][sid]!=='object')rec[yk][sid]={};
+ rec[yk][sid][cat]=c[2]||c[1];
+ recChanged=true;
+ });
+ if(recChanged)DB.set('sgibuRecords',rec);
+ /* 성취도: 연도 칸이 아직 만들어진 적 없을 때만 */
+ const ach=getSgibuAchievements();const aCand={};let achChanged=false;
+ Object.keys(ach).forEach(k=>{
+ const m=k.match(LEG);const kv=ach[k];
+ if(!m||!kv||typeof kv!=='object')return;
+ Object.keys(kv).forEach(sid=>{if(kv[sid])(aCand[m[1]+'|'+m[2]]=aCand[m[1]+'|'+m[2]]||{})[sid]=Object.assign(aCand[m[1]+'|'+m[2]][sid]||{},{[m[3]]:kv[sid]});});
+ });
+ Object.keys(aCand).forEach(id=>{
+ const [owner,year]=id.split('|');const yk=owner+'_'+year;
+ if(ach[yk]!==undefined)return;
+ ach[yk]={};
+ Object.keys(aCand[id]).forEach(sid=>{ach[yk][sid]=aCand[id][sid][2]||aCand[id][sid][1];});
+ achChanged=true;
+ });
+ if(achChanged)DB.set('sgibuAchievements',ach);
+ /* 작성 완료 표시: 연도 칸이 아직 없을 때만(학기별 완료 표시는 둘 중 하나라도 완료면 완료) */
+ const done=DB.get('sgibuDone');let doneChanged=false;
+ if(done&&typeof done==='object'&&!Array.isArray(done)){
+ const DLEG=/^(.*)_(\d{4})_([12])_(autonomous|club|behavior|custom_sgibu_\d+)$/;
+ const dCand={};
+ Object.keys(done).forEach(k=>{
+ const m=k.match(DLEG);if(!m||!done[k]||typeof done[k]!=='object')return;
+ const yk=m[1]+'_'+m[2]+'_'+m[4];
+ dCand[yk]=Object.assign(dCand[yk]||{},Object.fromEntries(Object.keys(done[k]).filter(sid=>done[k][sid]).map(sid=>[sid,true])));
+ });
+ Object.keys(dCand).forEach(yk=>{if(done[yk]===undefined){done[yk]=dCand[yk];doneChanged=true;}});
+ if(doneChanged)DB.set('sgibuDone',done);
+ }
+ /* 글자 수 설정 */
+ const lim=DB.get('sgibuClassLimits');let limChanged=false;
+ if(lim&&typeof lim==='object'&&!Array.isArray(lim)){
+ const lCand={};
+ Object.keys(lim).forEach(k=>{
+ const m=k.match(LEG);if(!m||!lim[k]||typeof lim[k]!=='object')return;
+ Object.keys(lim[k]).forEach(cat=>{if(cat==='subject')return;(lCand[m[1]+'|'+m[2]+'|'+cat]=lCand[m[1]+'|'+m[2]+'|'+cat]||{})[m[3]]=lim[k][cat];});
+ });
+ Object.keys(lCand).forEach(id=>{
+ const [owner,year,cat]=id.split('|');const yk=owner+'_'+year;
+ if(lim[yk]&&lim[yk][cat]!==undefined)return;
+ if(!lim[yk]||typeof lim[yk]!=='object')lim[yk]={};
+ lim[yk][cat]=lCand[id][2]||lCand[id][1];limChanged=true;
+ });
+ if(limChanged)DB.set('sgibuClassLimits',lim);
+ }
+ }catch(e){console.error('연 1회 항목 정리 중 오류:',e);}
+}
 function setSgibuSemester(year,sem){
  _sgibuYear=Number(year);_sgibuSemester=Number(sem);
  localStorage.setItem('sgibuSemesterSel',JSON.stringify({year:_sgibuYear,sem:_sgibuSemester}));
@@ -9819,7 +9909,7 @@ function _sgibuSemesterSelectHtml(){
  const semOptions=[1,2].map(s=>`<option value="${s}" ${s===_sgibuSemester?'selected':''}>${s}학기</option>`).join('');
  return `<div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
  <select class="sgibu-class-select" style="padding:6px 10px;font-size:0.85rem;" onchange="setSgibuSemester(this.value,_sgibuSemester)">${yearOptions}</select>
- <select class="sgibu-class-select" style="padding:6px 10px;font-size:0.85rem;" onchange="setSgibuSemester(_sgibuYear,this.value)">${semOptions}</select>
+ ${_sgibuCurrentCategory==='subject'?`<select class="sgibu-class-select" style="padding:6px 10px;font-size:0.85rem;" onchange="setSgibuSemester(_sgibuYear,this.value)">${semOptions}</select>`:'<span style="font-size:0.78rem;color:var(--text-secondary);white-space:nowrap;">연 1회 작성</span>'}
  </div>`;
 }
 
@@ -9902,13 +9992,13 @@ function deleteSgibuCategory(catId){
 }
 function getSgibuClassLimit(classId,catId){
  const limits=DB.get('sgibuClassLimits');
- const cid=_sgibuStorageKey(classId);
+ const cid=_sgibuStorageKey(classId,catId);
  if(!limits[cid])return{maxChar:0,maxByte:0};
  return limits[cid][String(catId)]||{maxChar:0,maxByte:0};
 }
 function setSgibuClassLimit(classId,catId,maxChar,maxByte){
  const limits=DB.get('sgibuClassLimits');
- const cid=_sgibuStorageKey(classId);
+ const cid=_sgibuStorageKey(classId,catId);
  if(!limits[cid])limits[cid]={};
  limits[cid][String(catId)]={maxChar:Number(maxChar)||0,maxByte:Number(maxByte)||0};
  DB.set('sgibuClassLimits',limits);
@@ -9952,14 +10042,26 @@ function _sgibuNatCmp(a,b){return String(a.number??'').localeCompare(String(b.nu
 /* 기본 4개 항목은 "학급 선택 → 그 학급 학생"으로, 추가한 항목은 학급과 무관하게 직접 적어 넣은 학생 명단(cat.students)으로 쓴다.
  추가 항목의 점수/내용/성취도/완료 표시는 기존과 같은 저장소를 쓰되, 학급 번호 자리에 'c_항목id'를 넣어 학급 것과 겹치지 않게 한다. */
 function _sgibuIsCustom(catId){return !SGIBU_FIXED_IDS.includes(catId);}
+let _sgibuWaitTries=0;
 function renderSgibuSection(classId){
  _sgibuFlushPending();
+ /* 서버 데이터를 받기 전(보통 1~2초)에 열면 잠깐 기다렸다가 그린다 — 받기 전 화면에 쓰면 낡은 글 위에 쓰게 될 수 있다 */
+ if(!window._sgibuDataReady&&_sgibuWaitTries<10){
+ _sgibuWaitTries++;
+ const w=document.getElementById('sgibuContent');
+ if(w)w.innerHTML='<div class="empty-state"><p>데이터를 불러오는 중이에요…</p></div>';
+ setTimeout(()=>renderSgibuSection(classId),700);
+ return;
+ }
  _sgibuCurrentClassId=classId?Number(classId):null;
  const c=document.getElementById('sgibuContent');if(!c)return;
  const curCid=_sgibuCurrentClassId;
  const CATS=getSgibuCategories();
  const currentCat=CATS.find(ct=>ct.id===_sgibuCurrentCategory)||CATS[0];
  _sgibuCurrentCategory=currentCat.id;
+ _sgibuMigrateYearly();
+ const _semArea=document.getElementById('sgibuSemesterSelectArea');
+ if(_semArea)_semArea.innerHTML=_sgibuSemesterSelectHtml();
  const isCustom=_sgibuIsCustom(currentCat.id);
  /* 항목 막대(맨 위) */
  const bar=document.getElementById('sgibuCatBar');
@@ -9997,7 +10099,7 @@ function renderSgibuSection(classId){
  const titleText=isCustom?`${escHtml(catLabel)} — 참여 학생 ${list.length}명`:`${cls.grade}학년 ${cls.classNum}반 — ${escHtml(catLabel)}`;
  c.innerHTML=`<div class="card" style="padding:0;overflow:hidden;">
  <div style="padding:12px 16px;background:var(--surface2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
- <span style="font-weight:700;font-size:0.95rem;">${titleText}${limitHint}</span>
+ <span style="font-weight:700;font-size:0.95rem;">${titleText}${limitHint} <span style="font-size:0.78rem;color:var(--text-secondary);font-weight:400;">· ${_sgibuIsYearly(currentCat.id)?_sgibuYear+'년 (연 1회)':_sgibuYear+'년 '+_sgibuSemester+'학기'}</span></span>
  <div style="display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;align-items:center;">
  <button onclick="openSgibuHistory()" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text-secondary);cursor:pointer;font-family:inherit;">이전 내용${_sgibuHistoryList().length?' ('+_sgibuHistoryList().length+')':''}</button>
  <button onclick="openSgibuCatSettings('${owner}','${_sgibuCurrentCategory}')" style="padding:5px 10px;font-size:0.78rem;font-weight:600;border-radius:8px;border:1px solid rgba(129,140,248,0.5);background:rgba(79,70,229,0.12);color:var(--primary-light);cursor:pointer;font-family:inherit;">항목 설정</button>
@@ -10292,11 +10394,11 @@ async function exportSgibuToExcel(classId){
  if(isCustom?!(cat.students||[]).length:!cls){showToast(isCustom?' 학생이 없어요. 먼저 학생을 추가해주세요':' 학급을 먼저 선택해주세요');return;}
  const workbook=new ExcelJS.Workbook();
  const owner=isCustom?'c_'+cat.id:classId;
- const classRecords=records[_sgibuStorageKey(owner)]||{};
+ const classRecords=records[_sgibuStorageKey(owner,cat.id)]||{};
  const list=isCustom?[...(cat.students||[])].sort(_sgibuNatCmp):[...cls.students].sort((a,b)=>(a.number??9999)-(b.number??9999));
  const sheetName=String(cat.label).replace(/[\\\/?*\[\]:]/g,'').slice(0,28)||'항목';
  const title=isCustom?cat.label:`${cls.grade}학년 ${cls.classNum}반 ${cat.label}`;
- _sgibuAddByteSheet(workbook,sheetName,title,list,s=>getSgibuStudentLevel(owner,s.id),s=>getVal(classRecords[s.id]||classRecords[String(s.id)],cat.id));
+ _sgibuAddByteSheet(workbook,sheetName,title,list,s=>getSgibuStudentLevel(owner,s.id,cat.id),s=>getVal(classRecords[s.id]||classRecords[String(s.id)],cat.id));
  const buffer=await workbook.xlsx.writeBuffer();
  const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
  const url=URL.createObjectURL(blob);
@@ -10410,7 +10512,7 @@ const SGIBU_LEVELS=[
  {id:'하',color:'#F87171',textColor:'#7F1D1D'},
 ];
 function getSgibuAchievements(){const a=DB.get('sgibuAchievements');if(!a||Array.isArray(a))return{};return a;}
-function getSgibuStudentLevel(classId,studentId){const cid=_sgibuStorageKey(classId),sid=String(studentId);const a=getSgibuAchievements();return(a[cid]&&a[cid][sid])||'';}
+function getSgibuStudentLevel(classId,studentId,cat){const cid=_sgibuStorageKey(classId,cat),sid=String(studentId);const a=getSgibuAchievements();return(a[cid]&&a[cid][sid])||'';}
 function setSgibuAchievement(classId,studentId,level){
  const cid=_sgibuStorageKey(classId),sid=String(studentId);
  let a=getSgibuAchievements();
@@ -11126,8 +11228,10 @@ async function loadData(){
  if(remoteTime>=localTime||!_localHasData){
  if(!_localHasData||_guardBeforeApplyRemote(data))applyRemoteData(data);
  }
- else{syncAll();}
+ else{try{await Promise.resolve(syncAll());}catch(e){}}
  }
+ /* 서버와 맞춘 뒤에야 생기부의 "연 1회 항목 정리"를 허용한다(낡은 로컬 글이 최신 글을 덮지 않게) */
+ window._sgibuDataReady=true;
  initHeaderTitle();initColors();
  updateHome();
  showToast(' 데이터 불러오기 완료');
@@ -11137,11 +11241,11 @@ async function loadData(){
  window._lastLoadError=String(e&&e.stack||e);
  /* 서버에서 받는 것 자체는 성공했는데 이 기기에서 처리하다 난 오류(저장 공간 부족 등)를
  "서버 연결 실패"라고 잘못 알리면 원인을 영영 못 찾는다 — 구분해서 보여준다. */
- if(_dbReady){showToast('⚠ 서버 데이터는 받았지만 이 기기에서 처리하지 못했어요 ('+((e&&e.name)||'오류')+')');return;}
+ if(_dbReady){window._sgibuDataReady=true;showToast('⚠ 서버 데이터는 받았지만 이 기기에서 처리하지 못했어요 ('+((e&&e.name)||'오류')+')');return;}
  showToast('⚠ 서버 연결 실패. 5초 후 재시도합니다...');
  setTimeout(()=>{
  fetchRemote().then(data=>{
- _dbReady=true;
+ _dbReady=true;window._sgibuDataReady=true;
  if(data){
  const localTime=Number(localStorage.getItem('_savedAt')||0);
  const remoteTime=Number(data._savedAt||0);
@@ -11149,7 +11253,7 @@ async function loadData(){
  }else{syncAll();}
  showToast(' 서버 재연결 성공!');
  }).catch(()=>{
- _dbReady=true;
+ _dbReady=true;window._sgibuDataReady=true;
  showToast('⚠ 오프라인 모드: 로컬 데이터로 작업합니다. 연결 시 자동 저장됩니다.');
  });
  },5000);
